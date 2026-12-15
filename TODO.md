@@ -75,13 +75,28 @@ clean-chroot package builds and archiso automation.
 
 ### Phase 2 — Cross-device & modularity
 
-- [ ] `ctxos-profile-core` slim base + `dev`/`ai`/`gaming` meta-packages.
-- [ ] `ctxos power profile` (`auto`/`minimal`/`balanced`/`performance`), ZRAM
-  default.
-- [ ] Adaptive Quickshell/DPI handling; `local/monitors.conf` generation.
-- [ ] `ctxos sync` (portable/ only), `ctxos-reinstall-configs`,
-  `ctxos factory-reset`.
-- [ ] Quickshell plugin manifest + `plugins.lock` pinning + Safe Mode.
+- [x] **Profile meta-packages** — `ctxos-profile-dev`, `ctxos-profile-ai`,
+  `ctxos-profile-gaming` PKGBUILDs under `packages/`; `ctxos install profile
+  <name>` installs via pacman (gaming x86_64-gated).
+- [x] **Power profiles** — `ctxos power [auto|minimal|balanced|performance]`
+  writes `local/power.conf`, maps to power-profiles-daemon, recompiles
+  generated/ layout; `minimal` disables animations/video wallpaper via
+  theme compile. ZRAM default via `zram-generator.conf` (Phase 1).
+- [x] **Monitor/DPI detection** — `ctxos_core.monitors` detects displays via
+  `hyprctl -j` or `/sys/class/drm` + EDID physical size, recommends scale,
+  writes `local/monitors.conf` during provisioning and via
+  `ctxos-core hw monitors`; `ctxos reinstall-configs --force` regenerates.
+  Responsive bar breakpoints consume `shell-layout.json` compact/animations.
+- [x] **Sync & reset** — `ctxos sync` (git backend scoped to `portable/`
+  only: status/init/pull/push/clone, rebase-then-pull, recompile+notify),
+  `ctxos reinstall-configs [--force]` (preserves portable/+local/ unless
+  --force re-probes), `ctxos factory-reset` (wipes config/state/plugins,
+  clears TPM2 LUKS slot + machine-id + SSH host keys with root).
+- [x] **Plugin hardening** — `ctxos plugin list/install/remove`: clones at
+  pinned commit SHA, requires `plugin.toml` manifest, prints declared
+  capabilities, confirms before pinning into `portable/plugins.lock`.
+  Safe Mode: `bin/ctxos-shell` crash-counting launcher sets
+  `CTXOS_SAFE_MODE=1` after 3 rapid crashes; PluginHost honors it.
 
 ### Phase 3 — AI agents & dev ecosystem
 

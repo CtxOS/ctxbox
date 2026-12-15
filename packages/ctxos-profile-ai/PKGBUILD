@@ -1,0 +1,28 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# AI profile: local model runtimes + remote-inference helpers.
+# Individual agent CLIs are installed via `ctxos install ai cli` (Phase 3).
+
+pkgname=ctxos-profile-ai
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS AI profile (local models, remote offload, agent tooling)"
+arch=('x86_64')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=(
+    'ctxos-profile-dev'         # agents are dev tools; build on dev profile
+    'ollama'                    # local model runtime
+    'cuda'                      # NVIDIA CUDA for ollama (optional at runtime)
+)
+optdepends=(
+    'llama-cpp: alternative local runtime (AUR: llama.cpp-cuda)'
+    'tailscale: remote inference offload to a GPU desktop'
+    'opencode: terminal coding agent'
+    'claude-code: Anthropic CLI (AUR/binary)'
+)
+install=ctxos-profile-ai.install
+
+package() {
+    install -Dm644 ctxos-profile-ai.install \
+        "$pkgdir/usr/share/licenses/$pkgname/ctxos-profile-ai.install"
+}

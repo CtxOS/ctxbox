@@ -4,22 +4,88 @@
 # CTXOS-ALIASES: pwr
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
+POWER_CONF="$CONFIG_DIR/local/power.conf"
+
+PROFILES=(auto minimal balanced performance)
+
+# CtxOS mode -> power-profiles-daemon platform profile.
+_ppd_map() {
+    case "$1" in
+        minimal)     echo power-saver ;;
+        balanced|auto) echo balanced ;;
+        performance) echo performance ;;
+    esac
+}
+
 usage() {
     cat <<'EOF'
 Usage: ctxos power [profile]
 
-With no argument, shows the current profile. With an argument, sets it.
-Profiles: auto, minimal, balanced, performance.
-Planned for roadmap Phase 2.
+With no argument, shows the current profile. With an argument, sets it:
+
+  auto          Balanced defaults; hw probe decides minimal on <=6 GB RAM
+  minimal       Power-saver: disables blur/animations/video wallpapers,
+                reduces shell polling (for <=4-8 GB devices)
+  balanced      Standard desktop profile
+  performance   Performance: no power limiting
+
+Writes local/power.conf (never synced), applies power-profiles-daemon when
+available, and recompiles generated/ artifacts.
 EOF
+}
+
+_current_mode() {
+    if [[ -f "$POWER_CONF" ]]; then
+        sed -n 's/^[[:space:]]*mode[[:space:]]*=[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}.*/\1/p' \
+            "$POWER_CONF" | head -n1
+    fi
+}
+
+_show() {
+    local mode ppd=""
+    mode="$(_current_mode)"
+    mode="${mode:-auto}"
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        ppd="$(powerprofilesctl get 2>/dev/null || true)"
+    fi
+    printf 'power profile: %s\n' "$mode"
+    [[ -n "$ppd" ]] && printf 'platform profile (power-profiles-daemon): %s\n' "$ppd"
+    if [[ "$mode" == "minimal" ]]; then
+        printf 'minimal mode: blur/animations/video wallpapers disabled\n'
+    fi
+}
+
+_set() {
+    local mode="$1"
+    [[ " ${PROFILES[*]} " == *" $mode "* ]] || {
+        printf 'invalid profile: %s (choose: %s)\n' "$mode" "${PROFILES[*]}" >&2
+        exit 2
+    }
+
+    mkdir -p "$(dirname "$POWER_CONF")"
+    printf '# Power profile overrides: auto | minimal | balanced | performance\nmode = "%s"\n' \
+        "$mode" > "$POWER_CONF.tmp"
+    mv "$POWER_CONF.tmp" "$POWER_CONF"
+
+    # Apply the platform profile when power-profiles-daemon is present.
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl set "$(_ppd_map "$mode")" 2>/dev/null || \
+            printf 'warning: powerprofilesctl set failed\n' >&2
+    fi
+
+    # Recompile layout artifacts so minimal/balanced flags propagate.
+    ctxos_core theme compile >/dev/null 2>&1 || true
+    ctxos_notify_shell theme reload
+
+    printf 'power profile set to %s\n' "$mode"
 }
 
 case "${1:-}" in
     -h|--help|help) usage ;;
-    "")
-        printf 'ctxos-power: not implemented yet (roadmap Phase 2).\n' >&2
-        exit 1 ;;
-    *)
-        printf 'ctxos-power: not implemented yet (roadmap Phase 2).\n' >&2
-        exit 1 ;;
+    "") _show ;;
+    *) _set "$1" ;;
 esac

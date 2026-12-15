@@ -1,0 +1,8 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos-profile-gaming installed (x86_64).' \
+        '==> Add your user to the steam group if needed:' \
+        '    sudo usermod -aG steam $USER' \
+        '==> Low-spec devices: prefer Moonlight/GeForce NOW/Xbox Cloud'
+        '    streaming over local Proton.'
+}

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: reinstall-configs
+# CTXOS-DESC: Reset generated/ and defaults without touching portable/ or local/
+set -euo pipefail
+
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
+GENERATED="$CONFIG_DIR/generated"
+LOCAL_DIR="$CONFIG_DIR/local"
+PORTABLE="$CONFIG_DIR/portable"
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos reinstall-configs [--force]
+
+Resets system defaults and recompiles generated/ artifacts.
+
+  portable/   user intent — PRESERVED (themes, keybinds, agents, plugins)
+  local/      machine facts — PRESERVED unless --force (re-probes hardware)
+  generated/  DELETED and rebuilt from defaults + portable + local
+
+--force additionally regenerates local/hardware.toml, monitors.conf,
+power.conf, and device.toml from a fresh probe.
+EOF
+}
+
+main() {
+    local force=0
+    while (($#)); do
+        case "$1" in
+            --force) force=1 ;;
+            -h|--help|help) usage; exit 0 ;;
+            *) printf 'unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+
+    [[ -d "$GENERATED" ]] && rm -rf "$GENERATED"
+    mkdir -p "$GENERATED"
+
+    if (( force )); then
+        # Regenerate machine-local facts from a fresh probe.
+        ctxos_core hw monitors --output --force >/dev/null
+        ctxos_core hw probe --output >/dev/null
+    fi
+
+    ctxos_core theme compile
+    ctxos_notify_shell theme reload
+
+    if (( force )); then
+        printf 'configs reset. portable/ preserved; local/ regenerated.\n'
+    else
+        printf 'configs reset. portable/ and local/ preserved.\n'
+    fi
+}
+
+main "$@"

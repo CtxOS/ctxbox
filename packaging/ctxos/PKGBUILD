@@ -30,6 +30,7 @@ package() {
 
     install -Dm755 "$root/bin/ctxos" "$pkgdir/usr/bin/ctxos"
     install -Dm755 "$root/bin/ctxos-provision-user" "$pkgdir/usr/bin/ctxos-provision-user"
+    install -Dm755 "$root/bin/ctxos-shell" "$pkgdir/usr/bin/ctxos-shell"
 
     # Command plugins discovered by bin/ctxos at runtime.
     install -d "$pkgdir/usr/lib/ctxos/cmd"

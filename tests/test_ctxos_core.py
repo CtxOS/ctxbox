@@ -12,7 +12,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "core"))
 
-from ctxos_core import hw_probe, migrate, paths, provision, theme
+from ctxos_core import hw_probe, migrate, monitors, paths, provision, theme
 
 
 class CtxOSCoreTest(unittest.TestCase):
@@ -95,6 +95,36 @@ class CtxOSCoreTest(unittest.TestCase):
         applied = migrate.run_migrations(dry_run=True)
         self.assertIsInstance(applied, list)
         self.assertFalse(paths.schema_version_file().exists())
+
+    def test_edid_size_cm_parses_display_dimensions(self):
+        edid = bytearray(128)
+        edid[:8] = b"\x00\xff\xff\xff\xff\xff\xff\xff"
+        edid[21], edid[22] = 34, 19  # ~34x19 cm laptop panel
+        self.assertEqual(monitors._edid_size_cm(bytes(edid)), (34, 19))
+        self.assertIsNone(monitors._edid_size_cm(b"too short"))
+        edid[21] = edid[22] = 0
+        self.assertIsNone(monitors._edid_size_cm(bytes(edid)))
+
+    def test_render_monitors_conf_emits_hyprland_rules(self):
+        found = [{
+            "name": "eDP-1", "width": 1920, "height": 1080,
+            "refresh_mhz": 60000, "x": 0, "y": 0,
+            "scale": 1.25, "focused": True,
+        }]
+        conf = monitors.render_monitors_conf(found)
+        self.assertIn("monitor=eDP-1,1920x1080@60000,0x0,scale 1.25", conf)
+        self.assertIn("preferred,auto", conf)
+        empty = monitors.render_monitors_conf([])
+        self.assertIn("No monitors detected", empty)
+
+    def test_write_monitors_file_respects_existing(self):
+        paths.ensure_user_dirs()
+        target = paths.local_dir() / "monitors.conf"
+        target.write_text("# user-edited\n")
+        self.assertIsNone(monitors.write_monitors_file())
+        written = monitors.write_monitors_file(force=True)
+        self.assertEqual(written, target)
+        self.assertNotEqual(target.read_text(), "# user-edited\n")
 
 
 if __name__ == "__main__":

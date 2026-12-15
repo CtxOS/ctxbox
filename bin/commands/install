@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: install
+# CTXOS-DESC: Install CtxOS profiles and optional components
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos install <what> [args]
+
+  profile <name>   Install a profile meta-package via pacman:
+                     core | dev | ai | gaming
+                   (gaming is x86_64-only; Steam/Proton do not run on ARM)
+
+  ai cli           Install AI coding agent CLIs (Phase 3 — not yet available)
+  gaming           Shortcut for `install profile gaming` (x86_64 only)
+EOF
+}
+
+_profiles=(core dev ai gaming)
+
+_install_profile() {
+    local name="${1:?usage: ctxos install profile <name>}"
+    [[ " ${_profiles[*]} " == *" $name "* ]] || {
+        printf 'unknown profile: %s (choose: %s)\n' "$name" "${_profiles[*]}" >&2
+        exit 2
+    }
+    if [[ "$name" == "gaming" && "$(uname -m)" != "x86_64" ]]; then
+        printf 'ctxos-install: gaming profile is x86_64-only (Steam/Proton).\n' >&2
+        exit 1
+    fi
+    command -v pacman >/dev/null || {
+        printf 'ctxos-install: pacman not found — profiles install via pacman.\n' >&2
+        exit 1
+    }
+    sudo pacman -S --needed "ctxos-profile-$name"
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    profile) shift; _install_profile "$@" ;;
+    gaming)  shift; _install_profile gaming ;;
+    ai)
+        shift
+        case "${1:-}" in
+            cli)
+                printf 'ctxos-install: AI CLI installers land in Phase 3.\n' >&2
+                exit 1 ;;
+            *) usage >&2; exit 2 ;;
+        esac ;;
+    *)
+        printf 'ctxos-install: unknown target: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
+esac

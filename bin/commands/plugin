@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: plugin
+# CTXOS-DESC: Manage pinned Quickshell plugins (manifest + capability prompts)
+# CTXOS-ALIASES: plug
+set -euo pipefail
+
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
+LOCK_FILE="$CONFIG_DIR/portable/plugins.lock"
+PLUGINS_DIR="${CTXOS_PLUGINS_DIR:-$HOME/.local/share/ctxos/plugins}"
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos plugin <action> [args]
+
+  list                  Show pinned plugins from portable/plugins.lock
+  install <git-url>     Clone at HEAD's commit SHA, verify plugin.toml
+                        manifest, show capabilities, pin SHA on confirm
+  remove <id>           Unpin a plugin (files left in place)
+
+Plugins are third-party QML loaded into the shell process — install only
+from sources you trust. Pinned SHAs in plugins.lock are never auto-pulled.
+EOF
+}
+
+_require_git() { command -v git >/dev/null || { printf 'git required\n' >&2; exit 1; }; }
+
+_action_list() {
+    if [[ ! -f "$LOCK_FILE" ]]; then
+        printf 'no plugins pinned\n'
+        return 0
+    fi
+    printf '%-24s %-40s %s\n' "ID" "REPO" "COMMIT"
+    while read -r id url sha; do
+        [[ -z "${id:-}" || "$id" == \#* ]] && continue
+        printf '%-24s %-40s %s\n' "$id" "$url" "${sha:0:12}"
+    done < "$LOCK_FILE"
+}
+
+# Extract a simple `key = value` or [section] key from plugin.toml without
+# a TOML parser (manifest fields we need are flat strings).
+_manifest_field() {
+    local file="$1" section="$2" key="$3"
+    awk -v sec="[$section]" -v key="$key" '
+        /^\[/ { in_sec = ($0 ~ "^" sec "$") ; next }
+        in_sec && $0 ~ "^" key "[[:space:]]*=" {
+            sub(/^[^=]*=[[:space:]]*/, ""); gsub(/"/, ""); print; exit
+        }' "$file"
+}
+
+_action_install() {
+    local url="${1:?usage: ctxos plugin install <git-url>}"
+    _require_git
+
+    # Resolve HEAD commit SHA without a full clone.
+    local sha
+    sha="$(git ls-remote "$url" HEAD | awk '{print $1}')"
+    [[ -n "$sha" ]] || { printf 'cannot resolve HEAD for %s\n' "$url" >&2; exit 1; }
+
+    local tmp
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' RETURN
+    git clone --quiet "$url" "$tmp/repo"
+    git -C "$tmp/repo" checkout --quiet "$sha"
+
+    local manifest="$tmp/repo/plugin.toml"
+    [[ -f "$manifest" ]] || {
+        printf 'plugin.toml manifest missing — refusing to install\n' >&2; exit 1; }
+
+    local id type entry minver
+    id="$(_manifest_field "$manifest" plugin id)"
+    type="$(_manifest_field "$manifest" plugin type)"
+    entry="$(_manifest_field "$manifest" plugin entry)"
+    minver="$(_manifest_field "$manifest" plugin min_ctxos_version)"
+    id="${id:-$(basename "$url" .git)}"
+
+    # Capability report.
+    echo "Plugin: $id  (type: ${type:-unknown}, entry: ${entry:-Main.qml})"
+    [[ -n "$minver" ]] && echo "Requires ctxos >= $minver"
+    local caps=()
+    while read -r line; do
+        [[ "$line" =~ ^[a-z_]+[[:space:]]*= ]] && caps+=("$line")
+    done < <(awk '/^\[capabilities\]/{f=1;next} /^\[/{f=0} f&&NF' "$manifest")
+    if ((${#caps[@]})); then
+        echo "Capabilities:"
+        printf '  %s\n' "${caps[@]}"
+    else
+        echo "Capabilities: none declared"
+    fi
+
+    read -r -p "Install $id pinned at ${sha:0:12}? [y/N] " answer
+    [[ "$answer" =~ ^[yY] ]] || { printf 'aborted\n'; exit 0; }
+
+    mkdir -p "$PLUGINS_DIR/$id"
+    cp -a "$tmp/repo/." "$PLUGINS_DIR/$id/"
+
+    mkdir -p "$(dirname "$LOCK_FILE")"
+    touch "$LOCK_FILE"
+    if ! grep -q "^$id " "$LOCK_FILE"; then
+        printf '%s %s %s\n' "$id" "$url" "$sha" >> "$LOCK_FILE"
+    else
+        sed -i.bak "s|^$id .*|$id $url $sha|" "$LOCK_FILE" && rm -f "$LOCK_FILE.bak"
+    fi
+    printf 'installed %s -> %s (pinned %s)\n' "$id" "$PLUGINS_DIR/$id" "${sha:0:12}"
+    ctxos_notify_shell theme reload
+}
+
+_action_remove() {
+    local id="${1:?usage: ctxos plugin remove <id>}"
+    [[ -f "$LOCK_FILE" ]] || { printf 'no plugins.lock\n'; exit 0; }
+    if grep -q "^$id " "$LOCK_FILE"; then
+        sed -i.bak "/^$id /d" "$LOCK_FILE" && rm -f "$LOCK_FILE.bak"
+        printf 'unpinned %s (files kept in %s)\n' "$id" "$PLUGINS_DIR/$id"
+    else
+        printf 'plugin not pinned: %s\n' "$id" >&2; exit 1
+    fi
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    list)    shift; _action_list ;;
+    install) shift; _action_install "$@" ;;
+    remove)  shift; _action_remove "$@" ;;
+    *)
+        printf 'ctxos-plugin: unknown action: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
+esac

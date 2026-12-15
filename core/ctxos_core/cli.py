@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from . import hw_probe, migrate, paths, provision, theme
+from . import hw_probe, migrate, monitors, paths, provision, theme
 
 
 def _cmd_hw_probe(args) -> int:
@@ -19,6 +19,18 @@ def _cmd_hw_probe(args) -> int:
         print(json.dumps(info, indent=2))
     else:
         sys.stdout.write(hw_probe.render_toml(info))
+    return 0
+
+
+def _cmd_hw_monitors(args) -> int:
+    found = monitors.detect_monitors()
+    if args.output:
+        target = monitors.write_monitors_file(force=args.force)
+        print(target or "(unchanged)")
+    elif args.json:
+        print(json.dumps(found, indent=2))
+    else:
+        sys.stdout.write(monitors.render_monitors_conf(found))
     return 0
 
 
@@ -80,6 +92,14 @@ def build_parser() -> argparse.ArgumentParser:
                        help="write local/hardware.toml instead of stdout")
     probe.add_argument("--json", action="store_true")
     probe.set_defaults(func=_cmd_hw_probe)
+    monitors_p = hw.add_parser(
+        "monitors", help="detect displays -> local/monitors.conf")
+    monitors_p.add_argument("--output", "-o", action="store_true",
+                            help="write local/monitors.conf instead of stdout")
+    monitors_p.add_argument("--force", action="store_true",
+                            help="overwrite an existing monitors.conf")
+    monitors_p.add_argument("--json", action="store_true")
+    monitors_p.set_defaults(func=_cmd_hw_monitors)
 
     th = sub.add_parser("theme", help="theme compilation").add_subparsers(
         dest="theme_action", required=True)

@@ -1,0 +1,7 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos-profile-ai installed.' \
+        '==> Start ollama: sudo systemctl enable --now ollama' \
+        '==> Low-spec devices can offload to a GPU desktop over Tailscale/SSH'
+        '    (see docs/architecture-contracts.md and Phase 3 agent adapters).'
+}

@@ -1,0 +1,5 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos-profile-dev installed.' \
+        '==> Add ctxos-nvim to Neovim: ln -sfn /usr/share/ctxos/nvim ~/.config/nvim'
+}

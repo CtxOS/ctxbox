@@ -3,19 +3,152 @@
 # CTXOS-DESC: Sync portable/ configuration across your devices
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
+PORTABLE="$CONFIG_DIR/portable"
+REMOTE_FILE="$PORTABLE/.sync-remote"
+
 usage() {
     cat <<'EOF'
-Usage: ctxos sync [pull|push|status]
+Usage: ctxos sync [action] [args]
 
-Syncs ONLY ~/.config/ctxos/portable/ via the configured backend (Git or
-Syncthing), then recompiles generated/ artifacts. local/ is never synced.
-Planned for roadmap Phase 2.
+Syncs ONLY ~/.config/ctxos/portable/ — local/ and generated/ are never
+touched (docs/architecture-contracts.md).
+
+Actions:
+  status              Show sync state (default when no action given)
+  init <git-url>      Configure a git remote and create the first commit
+  pull                Fetch + merge/rebase from the remote
+  push                Commit local changes and push
+  clone <git-url>     Clone portable/ from a remote (fresh device)
+
+The remote URL is stored in portable/.sync-remote (synced with the rest of
+portable/) or taken from $CTXOS_SYNC_REMOTE.
+
+After a successful pull, generated/ artifacts are recompiled and the shell
+is notified.
 EOF
 }
 
-case "${1:--h}" in
+_remote() {
+    if [[ -n "${CTXOS_SYNC_REMOTE:-}" ]]; then
+        printf '%s\n' "$CTXOS_SYNC_REMOTE"
+    elif [[ -f "$REMOTE_FILE" ]]; then
+        tr -d '[:space:]' < "$REMOTE_FILE"
+    fi
+}
+
+_require_git() {
+    command -v git >/dev/null || {
+        printf 'ctxos-sync: git not installed\n' >&2; exit 1; }
+}
+
+_require_repo() {
+    [[ -d "$PORTABLE/.git" ]] || {
+        printf 'ctxos-sync: %s is not a git repo — run `ctxos sync init <url>` or `clone`\n' \
+            "$PORTABLE" >&2
+        exit 1
+    }
+}
+
+_recompile_and_notify() {
+    ctxos_core recompile >/dev/null 2>&1 || true
+    ctxos_notify_shell theme reload
+}
+
+_action_status() {
+    if [[ ! -d "$PORTABLE/.git" ]]; then
+        printf 'portable/: not a sync repo\n'
+        return 0
+    fi
+    local remote branch upstream
+    remote="$(_remote)"
+    printf 'portable/: git repo\n'
+    printf 'remote: %s\n' "${remote:-<none — run ctxos sync init <url>>}"
+    branch="$(git -C "$PORTABLE" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    printf 'branch: %s\n' "$branch"
+    git -C "$PORTABLE" status -sb | head -n1
+    git -C "$PORTABLE" log --oneline -3 2>/dev/null || true
+}
+
+_action_init() {
+    local url="${1:?usage: ctxos sync init <git-url>}"
+    _require_git
+    mkdir -p "$PORTABLE"
+    if [[ ! -d "$PORTABLE/.git" ]]; then
+        git -C "$PORTABLE" init -b main
+    fi
+    git -C "$PORTABLE" remote remove ctxos 2>/dev/null || true
+    git -C "$PORTABLE" remote add ctxos "$url"
+    printf '%s\n' "$url" > "$REMOTE_FILE"
+    # Ignore nothing inside portable/ — everything here is syncable by
+    # contract. local/ and generated/ live outside this directory.
+    git -C "$PORTABLE" add -A
+    git -C "$PORTABLE" -c user.name="${CTXOS_SYNC_NAME:-ctxos-sync}" \
+        -c user.email="${CTXOS_SYNC_EMAIL:-sync@ctxos.local}" \
+        commit -m "ctxos: sync portable config" >/dev/null 2>&1 || true
+    printf 'sync initialized -> %s\n' "$url"
+}
+
+_action_pull() {
+    _require_git; _require_repo
+    local remote
+    remote="$(_remote)"; [[ -n "$remote" ]] || { printf 'no remote configured\n' >&2; exit 1; }
+    git -C "$PORTABLE" fetch ctxos
+    local branch
+    branch="$(git -C "$PORTABLE" rev-parse --abbrev-ref HEAD)"
+    if git -C "$PORTABLE" rev-parse --verify "ctxos/$branch" >/dev/null 2>&1; then
+        git -C "$PORTABLE" rebase "ctxos/$branch" || {
+            printf 'rebase conflict — resolve in %s then `git rebase --continue`\n' "$PORTABLE" >&2
+            exit 1
+        }
+    else
+        git -C "$PORTABLE" merge --ff-only "ctxos/$branch" 2>/dev/null || \
+            git -C "$PORTABLE" merge "ctxos/$branch" || exit 1
+    fi
+    _recompile_and_notify
+    printf 'pulled %s (%s)\n' "$branch" "$remote"
+}
+
+_action_push() {
+    _require_git; _require_repo
+    local remote
+    remote="$(_remote)"; [[ -n "$remote" ]] || { printf 'no remote configured\n' >&2; exit 1; }
+    git -C "$PORTABLE" add -A
+    if ! git -C "$PORTABLE" diff --cached --quiet; then
+        git -C "$PORTABLE" -c user.name="${CTXOS_SYNC_NAME:-ctxos-sync}" \
+            -c user.email="${CTXOS_SYNC_EMAIL:-sync@ctxos.local}" \
+            commit -m "ctxos: sync portable config" >/dev/null
+    fi
+    local branch
+    branch="$(git -C "$PORTABLE" rev-parse --abbrev-ref HEAD)"
+    git -C "$PORTABLE" push ctxos "HEAD:$branch"
+    printf 'pushed %s -> %s\n' "$branch" "$remote"
+}
+
+_action_clone() {
+    local url="${1:?usage: ctxos sync clone <git-url>}"
+    _require_git
+    [[ -d "$PORTABLE" ]] && [[ -n "$(ls -A "$PORTABLE" 2>/dev/null)" && ! -d "$PORTABLE/.git" ]] && {
+        printf 'refusing to clone into non-empty %s\n' "$PORTABLE" >&2; exit 1; }
+    mkdir -p "$CONFIG_DIR"
+    git clone "$url" "$PORTABLE"
+    printf '%s\n' "$url" > "$REMOTE_FILE"
+    _recompile_and_notify
+    printf 'cloned portable/ from %s\n' "$url"
+}
+
+case "${1:-status}" in
     -h|--help|help) usage ;;
+    status|"") _action_status ;;
+    init)   shift; _action_init "$@" ;;
+    pull)   shift; _action_pull ;;
+    push)   shift; _action_push ;;
+    clone)  shift; _action_clone "$@" ;;
     *)
-        printf 'ctxos-sync: not implemented yet (roadmap Phase 2).\n' >&2
-        exit 1 ;;
+        printf 'ctxos-sync: unknown action: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
 esac

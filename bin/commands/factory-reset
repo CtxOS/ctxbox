@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: factory-reset
+# CTXOS-DESC: Secure wipe of CtxOS user state, keys, and machine identity
+set -euo pipefail
+
+CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
+STATE_DIR="${CTXOS_STATE_DIR:-$HOME/.local/state/ctxos}"
+PLUGINS_DIR="${CTXOS_PLUGINS_DIR:-$HOME/.local/share/ctxos}"
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos factory-reset [--yes]
+
+DESTRUCTIVE. Securely resets this device to a fresh CtxOS state:
+
+  - wipes ~/.config/ctxos (portable + local + generated)
+  - wipes ~/.local/state/ctxos and ~/.local/share/ctxos (plugins, cmd)
+  - clears the TPM2 LUKS slot (systemd-cryptenroll --wipe-slot=tpm2)
+  - regenerates /etc/machine-id and SSH host keys (requires root)
+
+portable/ contents are NOT recoverable afterwards — push sync first if you
+want to keep them on other devices.
+
+Requires typing 'factory-reset' to confirm, or pass --yes for scripts.
+EOF
+}
+
+main() {
+    local assume_yes=0
+    while (($#)); do
+        case "$1" in
+            --yes|-y) assume_yes=1 ;;
+            -h|--help|help) usage; exit 0 ;;
+            *) printf 'unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+
+    if (( ! assume_yes )); then
+        printf 'This will permanently erase CtxOS state on this device.\n' >&2
+        read -r -p "Type 'factory-reset' to continue: " confirm
+        [[ "$confirm" == "factory-reset" ]] || { printf 'aborted\n' >&2; exit 1; }
+    fi
+
+    # User-state wipe (always safe to run unprivileged).
+    for dir in "$CONFIG_DIR" "$STATE_DIR" "$PLUGINS_DIR"; do
+        if [[ -d "$dir" ]]; then
+            # Overwrite-then-delete for key material is impractical on
+            # modern CoW filesystems; rm -rf is the accepted baseline and
+            # LUKS FDE protects data at rest.
+            rm -rf -- "$dir"
+            printf 'wiped %s\n' "$dir"
+        fi
+    done
+
+    # TPM2 LUKS slot + machine identity need root.
+    if [[ $EUID -eq 0 ]]; then
+        if command -v systemd-cryptenroll >/dev/null 2>&1; then
+            # Find the ctxos LUKS device from crypttab.
+            local luks_dev=""
+            if [[ -f /etc/crypttab ]]; then
+                luks_dev="$(awk '$1=="ctxos"{print $2; exit}' /etc/crypttab)"
+            fi
+            if [[ -n "$luks_dev" ]]; then
+                systemd-cryptenroll --wipe-slot=tpm2 "$luks_dev" 2>/dev/null && \
+                    printf 'cleared TPM2 LUKS slot on %s\n' "$luks_dev" || \
+                    printf 'no TPM2 slot to clear on %s\n' "$luks_dev"
+            fi
+        fi
+        [[ -f /etc/machine-id ]] && : > /etc/machine-id
+        command -v dbus-uuidgen >/dev/null && dbus-uuidgen --ensure=/etc/machine-id || true
+        command -v ssh-keygen >/dev/null && rm -f /etc/ssh/ssh_host_*_key* && ssh-keygen -A
+        printf 'regenerated machine-id and SSH host keys\n'
+    else
+        printf 'note: run `sudo ctxos factory-reset --yes` to also clear the\n'
+        printf '      TPM2 LUKS slot, machine-id, and SSH host keys.\n'
+    fi
+
+    printf 'factory reset complete — log out/in or reboot to re-provision.\n'
+}
+
+main "$@"

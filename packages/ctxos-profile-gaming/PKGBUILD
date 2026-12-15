@@ -1,0 +1,39 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# Gaming profile: Steam/Proton + launchers + streaming clients.
+# x86_64 only — Valve anti-cheat and Proton do not run on ARM64.
+# `ctxos install profile gaming` refuses non-x86_64 architectures.
+
+pkgname=ctxos-profile-gaming
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS gaming profile (Steam/Proton, launchers, streaming)"
+arch=('x86_64')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=(
+    'ctxos-profile-core'
+    'steam' 'steam-native-runtime'
+    'gamemode' 'mangohud' 'lib32-mangohud'
+    'protonup-qt'               # Proton-GE management (AUR)
+    'retroarch'
+    'lutris'
+    'heroic-games-launcher-bin'
+    'gamescope'                 # nested compositor session support
+    'lib32-vulkan-icd-loader' 'lib32-vulkan-intel' 'lib32-vulkan-radeon'
+    'vulkan-tools'
+    # Streaming clients (cross-architecture-safe paths for low-spec devices)
+    'sunshine'                  # host own games to Moonlight clients
+    'moonlight-qt'
+)
+optdepends=(
+    'battlenet-games-bin: Battle.net wrapper (AUR)'
+    'legendary: Epic Games CLI (AUR)'
+    'geforcenow: GeForce NOW client'
+    'xbox-cloud-gaming: Xbox Cloud Gaming (web/PWA)'
+)
+install=ctxos-profile-gaming.install
+
+package() {
+    install -Dm644 ctxos-profile-gaming.install \
+        "$pkgdir/usr/share/licenses/$pkgname/ctxos-profile-gaming.install"
+}

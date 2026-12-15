@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ctxos-shell — Quickshell launcher with Safe Mode crash supervision.
+#
+# Counts rapid successive crashes of the shell; after MAX_CRASHES quick
+# failures it relaunches with CTXOS_SAFE_MODE=1, which makes PluginHost
+# skip all third-party plugins (ARCH.md 5C / Phase 2 plugin hardening).
+# A run lasting longer than HEALTHY_SECONDS resets the counter.
+
+set -u
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ctxos"
+CRASH_FILE="$STATE_DIR/shell-crashes"
+MAX_CRASHES=3
+HEALTHY_SECONDS=120
+QUICK_FAIL_SECONDS=30
+
+QS_BIN="${CTXOS_QS:-qs}"
+SHELL_QML="${CTXOS_SHELL_QML:-/usr/share/ctxos/shell/shell.qml}"
+
+mkdir -p "$STATE_DIR"
+
+crashes=0
+last=0
+if [[ -f "$CRASH_FILE" ]]; then
+    # shellcheck disable=SC2034  # values consumed below
+    read -r crashes last < "$CRASH_FILE" || true
+fi
+crashes="${crashes:-0}"
+
+start="$(date +%s)"
+
+if (( crashes >= MAX_CRASHES )); then
+    export CTXOS_SAFE_MODE=1
+fi
+
+"$QS_BIN" -p "$SHELL_QML"
+rc=$?
+elapsed=$(( $(date +%s) - start ))
+
+if (( rc != 0 && elapsed < QUICK_FAIL_SECONDS )); then
+    crashes=$(( crashes + 1 ))
+    printf '%s %s\n' "$crashes" "$start" > "$CRASH_FILE"
+    if (( crashes >= MAX_CRASHES )); then
+        printf 'ctxos-shell: %d rapid crashes — entering Safe Mode\n' \
+            "$crashes" >&2
+    fi
+elif (( rc == 0 && elapsed >= HEALTHY_SECONDS )); then
+    printf '0 %s\n' "$start" > "$CRASH_FILE"
+fi
+
+exit "$rc"

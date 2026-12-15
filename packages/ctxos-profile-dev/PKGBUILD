@@ -1,0 +1,42 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# Developer profile: core desktop + full toolchain. Meta-package.
+
+pkgname=ctxos-profile-dev
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS developer profile (toolchain, containers, editors, TUI)"
+arch=('x86_64')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=(
+    'ctxos-profile-core'
+    'ctxos-nvim'
+    # Version management & shells
+    'mise'                      # polyglot tool versions (node/python/go/ruby)
+    'zsh'
+    # Containers
+    'docker' 'docker-compose'
+    'podman'
+    # Terminals & editors beyond the core foot default
+    'alacritty' 'kitty'
+    'zed-editor'                # or 'code' via AUR if preferred
+    'helix'
+    # TUI essentials
+    'lazygit' 'lazydocker'
+    'tmux' 'zellij'
+    'btop' 'htop'
+    'fzf' 'fd' 'ripgrep' 'bat' 'eza' 'zoxide' 'jq' 'yq'
+    'tree' 'dust' 'duf'
+    # Language toolchains (system-level; mise covers per-project pins)
+    'go' 'rust' 'nodejs' 'npm' 'python' 'python-pip' 'ruby'
+)
+optdepends=(
+    'visual-studio-code-bin: VS Code via AUR/binary'
+    'emacs: Emacs editor'
+)
+install=ctxos-profile-dev.install
+
+package() {
+    install -Dm644 ctxos-profile-dev.install \
+        "$pkgdir/usr/share/licenses/$pkgname/ctxos-profile-dev.install"
+}
