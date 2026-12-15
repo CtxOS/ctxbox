@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck and bats
+        run: sudo apt-get update && sudo apt-get install -y shellcheck bats
+
+      - name: bash -n syntax check
+        run: |
+          bash -n bin/ctxos
+          for f in bin/commands/* install/*.sh; do bash -n "$f"; done
+
+      - name: shellcheck
+        run: |
+          shellcheck bin/ctxos bin/commands/* install/*.sh
+
+      - name: bats router tests
+        run: bats tests/
+
+      - name: Legacy installer static checks
+        run: python3 install/test-install.py
+
+      - name: Dev compose validation
+        run: |
+          dev/setup-secrets.sh
+          python3 dev/test-compose.py

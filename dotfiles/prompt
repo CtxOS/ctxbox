@@ -1,0 +1,9 @@
+force_color_prompt=yes
+if [ "$force_color_prompt" = yes ]; then
+	color_prompt=yes
+else
+	color_prompt=no
+fi
+
+PS1=$'\uf0a9 '
+PS1="\[\e]0;\w\a\]${PS1}"

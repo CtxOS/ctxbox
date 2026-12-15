@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: update
+# CTXOS-DESC: Transactional system update (snapshot -> sync -> migrate -> verify)
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos update [--check]
+
+Runs the update state machine: pre-flight checks, Btrfs pre-snapshot,
+pacman -Syu, numbered migrations, theme/hw recompile, boot verification,
+post-snapshot. Planned for roadmap Phase 1.
+EOF
+}
+
+case "${1:-}" in
+    -h|--help|help) usage ;;
+    "")
+        printf 'ctxos-update: not implemented yet (roadmap Phase 1).\n' >&2
+        exit 1 ;;
+    *)
+        printf 'ctxos-update: unknown argument: %s\n' "$1" >&2
+        exit 2 ;;
+esac

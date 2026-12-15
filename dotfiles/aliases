@@ -1,0 +1,23 @@
+# File system
+# Requires 'eza' and a terminal font with icon support; falls back to 'ls' if unavailable
+if command -v eza >/dev/null 2>&1; then
+# Note: batcat in preview may be slow for large files
+alias ff="fzf --preview 'batcat --style=numbers --color=always {}'"
+else
+  alias ls='ls -lh'
+fi
+alias lt='eza --tree --level=2 --long --icons --git'
+alias ff="fzf --preview 'batcat --style=numbers --color=always {}'"
+
+# Tools
+alias n='nvim'
+alias g='git'
+alias d='docker'
+alias bat='batcat'
+
+# Git
+alias gcm='git commit -m'
+# Amend previous commit without editing the commit message (use with caution)
+alias gcad='git commit -a --amend'
+alias gcad='git commit -a --amend'
+

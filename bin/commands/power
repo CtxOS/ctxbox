@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: power
+# CTXOS-DESC: Show or set the power profile (auto/minimal/balanced/performance)
+# CTXOS-ALIASES: pwr
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos power [profile]
+
+With no argument, shows the current profile. With an argument, sets it.
+Profiles: auto, minimal, balanced, performance.
+Planned for roadmap Phase 2.
+EOF
+}
+
+case "${1:-}" in
+    -h|--help|help) usage ;;
+    "")
+        printf 'ctxos-power: not implemented yet (roadmap Phase 2).\n' >&2
+        exit 1 ;;
+    *)
+        printf 'ctxos-power: not implemented yet (roadmap Phase 2).\n' >&2
+        exit 1 ;;
+esac

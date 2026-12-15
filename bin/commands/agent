@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: agent
+# CTXOS-DESC: Manage declarative AI coding agent adapters
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos agent <list|use|doctor> [name]
+
+  list    Show installed/available agent adapters
+  use     Set the default agent
+  doctor  Check CLI versions and keyring health
+
+Planned for roadmap Phase 3.
+EOF
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    *)
+        printf 'ctxos-agent: not implemented yet (roadmap Phase 3).\n' >&2
+        exit 1 ;;
+esac

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: snapshot
+# CTXOS-DESC: List and restore Btrfs snapshots taken by ctxos update
+# CTXOS-ALIASES: snaps
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos snapshot <list|restore> [id]
+
+  list      Show ctxos-pre-* / ctxos-post-* snapshots
+  restore   Roll back to a snapshot id (requires root)
+
+Planned for roadmap Phase 1.
+EOF
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    *)
+        printf 'ctxos-snapshot: not implemented yet (roadmap Phase 1).\n' >&2
+        exit 1 ;;
+esac

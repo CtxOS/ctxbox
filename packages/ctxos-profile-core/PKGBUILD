@@ -1,0 +1,57 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# Minimal desktop profile: the 4 GB / cross-device baseline.
+# Meta-package only — pulls in the compositor, shell, terminal, and base
+# system services. Heavy stacks live in ctxos-profile-dev / -ai / -gaming.
+
+pkgname=ctxos-profile-core
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS minimal desktop profile (Hyprland + Quickshell, 4 GB baseline)"
+arch=('x86_64')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=(
+    # CtxOS itself: CLI router, ctxos-core, Quickshell codebase, Hyprland configs
+    'ctxos'
+    # Session & compositor
+    'hyprland'
+    'hyprpaper'                 # static wallpaper fallback (video wallpapers are minimal-mode opt-in)
+    'xdg-desktop-portal-hyprland'
+    'xdg-desktop-portal-gtk'
+    'uwsm'                      # systemd user session manager
+    'polkit-gnome'              # authentication agent
+    # Shell & UI
+    'quickshell'
+    'foot'                      # default terminal (Super+Enter)
+    'libadwaita'                # GTK theming support for portal dialogs
+    'ttf-jetbrains-mono-nerd'   # default monospace font
+    # Notifications & clipboard
+    'mako'                      # fallback notifier; Quickshell notification center preferred
+    'wl-clipboard'              # copy/paste utilities
+    # Networking & power
+    'networkmanager'
+    'bluez'
+    'bluez-utils'
+    'power-profiles-daemon'     # backend for `ctxos power`
+    # Security baseline
+    'ufw'
+    'openssh'                   # installed but disabled by default
+    # Storage & recovery
+    'btrfs-progs'
+    'snapper'                   # Btrfs snapshot management for ctxos update
+    'zram-generator'            # compressed RAM swap for <=8 GB devices
+    # Hardware abstraction
+    'inxi'                      # hardware probe data source
+    'sof-firmware'              # common laptop audio DSP firmware
+)
+optdepends=(
+    'noto-fonts: full Unicode font coverage'
+    'noto-fonts-emoji: emoji support'
+    'ttf-dejavu: bitmap-free fallback fonts'
+)
+install=ctxos-profile-core.install
+
+package() {
+    # Meta-package: only ship the install scriptlet and metadata.
+    install -Dm644 ctxos-profile-core.install "$pkgdir/usr/share/licenses/$pkgname/ctxos-profile-core.install"
+}

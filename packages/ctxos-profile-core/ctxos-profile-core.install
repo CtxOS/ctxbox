@@ -1,0 +1,6 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos-profile-core installed.' \
+        '==> First login runs ctxos-provision-user to seed ~/.config/ctxos/.' \
+        '==> Firewall: sudo ufw enable   (SSH remains disabled by default)'
+}

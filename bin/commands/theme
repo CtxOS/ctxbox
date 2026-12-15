@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: theme
+# CTXOS-DESC: Manage unified desktop themes (colors.toml compile + apply)
+# CTXOS-ALIASES: t
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos theme <action> [args]
+
+Actions (planned, Phase 1):
+  list                 List available themes
+  set <name>           Apply a theme (compiles generated/ artifacts)
+  create <name>        Scaffold a new user theme
+  current              Show the active theme
+EOF
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    *)
+        printf 'ctxos-theme: `%s` is not implemented yet (roadmap Phase 1).\n' "${1:-}" >&2
+        exit 1 ;;
+esac

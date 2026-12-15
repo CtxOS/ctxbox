@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# ctxos — CtxOS command router
+#
+# Discovers subcommands at runtime from command directories. Each command is
+# an executable file carrying a metadata header:
+#
+#   # CTXOS-CMD: theme          (command name; defaults to file basename)
+#   # CTXOS-DESC: Manage themes (one-line description for `ctxos help`)
+#   # CTXOS-ALIASES: t          (space- or comma-separated aliases)
+#
+# Search order (first match wins):
+#   1. $CTXOS_CMD_PATH (colon-separated extra dirs, for development)
+#   2. ~/.local/share/ctxos/cmd   (per-user commands)
+#   3. <repo>/bin/commands        (development checkouts only)
+#   4. /usr/lib/ctxos/cmd         (system commands, installed by packages)
+#
+# Global flags (consumed by the router, exported to commands via env):
+#   --json       machine-readable output hint        (CTXOS_JSON=1)
+#   --quiet/-q   suppress non-essential output       (CTXOS_QUIET=1)
+#   --dry-run    print intended actions only        (CTXOS_DRY_RUN=1)
+#   --verbose/-v extra diagnostics                  (CTXOS_VERBOSE=1)
+
+set -euo pipefail
+
+CTXOS_VERSION="0.1.0"
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd -- "$script_dir/.." && pwd)"
+
+# --- global flags -----------------------------------------------------------
+
+CTXOS_JSON=0 CTXOS_QUIET=0 CTXOS_DRY_RUN=0 CTXOS_VERBOSE=0
+args=()
+while (($# > 0)); do
+    case "$1" in
+        --json)     CTXOS_JSON=1 ;;
+        --quiet|-q) CTXOS_QUIET=1 ;;
+        --dry-run)  CTXOS_DRY_RUN=1 ;;
+        --verbose|-v) CTXOS_VERBOSE=1 ;;
+        --)         shift; args+=("$@"); break ;;
+        help|-h|--help|--version|-V)
+                    args+=("$@"); break ;;
+        -*)         printf 'ctxos: unknown global flag: %s\n' "$1" >&2
+                    printf 'Try `ctxos help` for usage.\n' >&2
+                    exit 2 ;;
+        *)          args+=("$@"); break ;;
+    esac
+    shift
+done
+export CTXOS_JSON CTXOS_QUIET CTXOS_DRY_RUN CTXOS_VERBOSE
+
+# --- command discovery ------------------------------------------------------
+
+cmd_dirs=()
+if [[ -n "${CTXOS_CMD_PATH:-}" ]]; then
+    IFS=':' read -ra _extra <<< "$CTXOS_CMD_PATH"
+    cmd_dirs+=("${_extra[@]}")
+fi
+cmd_dirs+=("$HOME/.local/share/ctxos/cmd")
+if [[ -d "$repo_root/bin/commands" ]]; then
+    cmd_dirs+=("$repo_root/bin/commands")
+fi
+cmd_dirs+=("/usr/lib/ctxos/cmd")
+
+declare -A cmd_file=() cmd_desc=() cmd_aliases=()
+
+_meta() { # file key -> first matching "# KEY:" header line value
+    head -n 40 "$1" | sed -n "s/^# ${2}: *//p" | head -n 1
+}
+
+discover() {
+    local dir f name desc aliases alias
+    for dir in "${cmd_dirs[@]}"; do
+        [[ -d "$dir" ]] || continue
+        for f in "$dir"/*; do
+            [[ -f "$f" && -x "$f" ]] || continue
+            name="$(_meta "$f" CTXOS-CMD)"
+            name="${name:-$(basename "$f")}"
+            [[ -n "${cmd_file[$name]:-}" ]] && continue
+            desc="$(_meta "$f" CTXOS-DESC)"
+            aliases="$(_meta "$f" CTXOS-ALIASES)"
+            cmd_file[$name]="$f"
+            cmd_desc[$name]="$desc"
+            cmd_aliases[$name]=""
+            for alias in ${aliases//,/ }; do
+                [[ -n "$alias" && -z "${cmd_file[$alias]:-}" ]] && cmd_file[$alias]="$f"
+                cmd_aliases[$name]="${cmd_aliases[$name]} $alias"
+            done
+        done
+    done
+}
+
+# --- help -------------------------------------------------------------------
+
+usage() {
+    cat <<EOF
+ctxos ${CTXOS_VERSION} — CtxOS desktop management CLI
+
+Usage:
+  ctxos <command> [args...]   Run a subcommand
+  ctxos help [command]        Show this help or command details
+  ctxos --version             Print version
+
+Global flags: --json --quiet --dry-run --verbose
+
+Commands:
+EOF
+    local name f canon al
+    for name in $(printf '%s\n' "${!cmd_file[@]}" | sort); do
+        f="${cmd_file[$name]}"
+        canon="$(_meta "$f" CTXOS-CMD)"; canon="${canon:-$(basename "$f")}"
+        [[ "$name" != "$canon" ]] && continue
+        al="${cmd_aliases[$name]:-}"
+        al="${al# }"; al="${al// /, }"
+        printf '  %-12s %s%s\n' "$name" "${cmd_desc[$name]:-}" \
+            "$([[ -n "$al" ]] && printf ' (aliases: %s)' "$al")"
+    done
+    cat <<'EOF'
+
+Run `ctxos help <command>` for details.
+EOF
+}
+
+help_cmd() {
+    local target="${1:-}"
+    if [[ -z "$target" ]]; then usage; return 0; fi
+    local f="${cmd_file[$target]:-}"
+    if [[ -z "$f" ]]; then
+        printf 'ctxos: unknown command: %s\n' "$target" >&2
+        return 1
+    fi
+    local name desc aliases
+    name="$(_meta "$f" CTXOS-CMD)"; name="${name:-$(basename "$f")}"
+    desc="$(_meta "$f" CTXOS-DESC)"
+    aliases="$(_meta "$f" CTXOS-ALIASES)"
+    printf 'ctxos %s — %s\n' "$name" "$desc"
+    [[ -n "$aliases" ]] && printf 'Aliases: %s\n' "$aliases"
+    printf 'Path: %s\n' "$f"
+    return 0
+}
+
+# --- main -------------------------------------------------------------------
+
+discover
+
+if (($# == 0)); then usage; exit 0; fi
+
+case "${args[0]:-}" in
+    help|-h|--help)   help_cmd "${args[1]:-}"; exit $? ;;
+    --version|-V)     printf 'ctxos %s\n' "$CTXOS_VERSION"; exit 0 ;;
+esac
+
+cmd="${args[0]}"
+file="${cmd_file[$cmd]:-}"
+if [[ -z "$file" ]]; then
+    printf 'ctxos: unknown command: %s\n' "$cmd" >&2
+    printf 'Run `ctxos help` to list available commands.\n' >&2
+    exit 1
+fi
+
+set -- "${args[@]:1}"
+exec "$file" "$@"

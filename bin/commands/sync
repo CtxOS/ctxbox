@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: sync
+# CTXOS-DESC: Sync portable/ configuration across your devices
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos sync [pull|push|status]
+
+Syncs ONLY ~/.config/ctxos/portable/ via the configured backend (Git or
+Syncthing), then recompiles generated/ artifacts. local/ is never synced.
+Planned for roadmap Phase 2.
+EOF
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    *)
+        printf 'ctxos-sync: not implemented yet (roadmap Phase 2).\n' >&2
+        exit 1 ;;
+esac

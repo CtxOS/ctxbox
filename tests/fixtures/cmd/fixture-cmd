@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: fixture-cmd
+# CTXOS-DESC: Test fixture command
+# CTXOS-ALIASES: fx
+printf 'fixture command ran\n'
+printf 'args: %s\n' "$*"
+printf 'CTXOS_JSON=%s CTXOS_DRY_RUN=%s\n' "${CTXOS_JSON:-0}" "${CTXOS_DRY_RUN:-0}"
