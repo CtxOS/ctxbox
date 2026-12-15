@@ -1,0 +1,14 @@
+[Unit]
+Description=CtxOS hardware probe (logs detected capabilities)
+Documentation=https://github.com/khulnasoft/ctxbox/blob/main/ARCH.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Phase 0 scaffold: probe results go to the journal. Phase 1 will write
+# /run/ctxos/hardware.toml for session consumers once the contract lands.
+ExecStart=/usr/bin/ctxos-core hw probe
+
+[Install]
+WantedBy=multi-user.target

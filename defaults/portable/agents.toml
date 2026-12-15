@@ -1,0 +1,3 @@
+# AI agent preferences — synced across devices.
+# Adapter specs live in /usr/share/ctxos/agents/*.toml.
+default_agent = ""

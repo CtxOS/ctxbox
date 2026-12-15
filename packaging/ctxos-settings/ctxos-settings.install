@@ -1,0 +1,6 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos-settings installed.' \
+        '==> Enable the firewall with: sudo ufw enable' \
+        '==> Enable services with: sudo systemctl enable ctxos-hw-probe.service'
+}

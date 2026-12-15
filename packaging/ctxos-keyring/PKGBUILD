@@ -1,0 +1,38 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# CtxOS pacman repository signing key.
+#
+# This package ships the public key used to verify ctxos-profile-* packages.
+# The corresponding private key is held offline by the release maintainer.
+#
+# To build: place the exported public key at packaging/ctxos-keyring/ctxos.gpg
+# (binary) or ctxos.asc (armored) before running makepkg.
+
+pkgname=ctxos-keyring
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS pacman repository signing key"
+arch=('any')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=('pacman')
+_repo_root="$startdir/../.."
+
+package() {
+    local root="$_repo_root"
+    local keysrc=""
+
+    for candidate in ctxos.gpg ctxos.asc; do
+        if [[ -f "$root/packaging/ctxos-keyring/$candidate" ]]; then
+            keysrc="$root/packaging/ctxos-keyring/$candidate"
+            break
+        fi
+    done
+
+    if [[ -z "$keysrc" ]]; then
+        error "missing signing key: place ctxos.gpg or ctxos.asc in packaging/ctxos-keyring/"
+        return 1
+    fi
+
+    install -d "$pkgdir/usr/share/pacman/keyrings"
+    install -m644 "$keysrc" "$pkgdir/usr/share/pacman/keyrings/ctxos.gpg"
+}

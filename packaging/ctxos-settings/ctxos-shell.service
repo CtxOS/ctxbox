@@ -1,0 +1,17 @@
+[Unit]
+Description=CtxOS Quickshell desktop shell
+Documentation=https://github.com/khulnasoft/ctxbox/blob/main/ARCH.md
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus.service
+BusName=org.ctxos.Shell
+ExecStart=/usr/bin/qs -p /usr/share/ctxos/shell/shell.qml
+Restart=on-failure
+RestartSec=2
+# Safe Mode: after repeated rapid crashes the wrapper restarts with
+# CTXOS_SAFE_MODE=1 (Phase 2 hardening; see ARCH.md section 5C).
+
+[Install]
+WantedBy=graphical-session.target

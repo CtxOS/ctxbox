@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# ctxos-provision-user — first-login provisioning entrypoint.
+# Thin wrapper over `ctxos-core provision-user`; see
+# docs/architecture-contracts.md for the lifecycle contract.
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -x /usr/bin/ctxos-core ]]; then
+    exec /usr/bin/ctxos-core provision-user "$@"
+fi
+
+# Development checkout fallback.
+repo_root="$(cd -- "$script_dir/.." && pwd)"
+export PYTHONPATH="$repo_root/core${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m ctxos_core provision-user "$@"

@@ -1,0 +1,3 @@
+# CtxOS portable theme selection — synced across devices.
+# See themes/<name>/colors.toml for available themes.
+theme = "default"

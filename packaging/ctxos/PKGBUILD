@@ -1,0 +1,50 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# CtxOS desktop package: CLI router, ctxos-core engine, Quickshell codebase,
+# Hyprland configs, themes, agent adapters, and migrations.
+#
+# Builds from the repository checkout: run `makepkg -f` inside
+# packaging/ctxos/ with the repo as the parent tree, or point source at a
+# git checkout for release builds.
+
+pkgname=ctxos
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS desktop: CLI, core engine, Quickshell shell, Hyprland configs, themes"
+arch=('any')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=(
+    'bash'
+    'python'
+    'quickshell'
+    'hyprland'
+)
+optdepends=(
+    'ctxos-nvim: curated Neovim configuration'
+)
+install=ctxos.install
+_repo_root="$startdir/../.."
+
+package() {
+    local root="$_repo_root"
+
+    install -Dm755 "$root/bin/ctxos" "$pkgdir/usr/bin/ctxos"
+    install -Dm755 "$root/bin/ctxos-provision-user" "$pkgdir/usr/bin/ctxos-provision-user"
+
+    # Command plugins discovered by bin/ctxos at runtime.
+    install -d "$pkgdir/usr/lib/ctxos/cmd"
+    for cmd in "$root"/bin/commands/*; do
+        [[ -f "$cmd" ]] && install -Dm755 "$cmd" "$pkgdir/usr/lib/ctxos/cmd/"
+    done
+
+    # Python core engine.
+    install -d "$pkgdir/usr/lib/ctxos/core"
+    cp -a "$root/core/ctxos_core" "$pkgdir/usr/lib/ctxos/core/"
+    install -Dm755 "$root/core/ctxos-core" "$pkgdir/usr/bin/ctxos-core"
+
+    # Read-only system share: themes, agents, hardware quirks, migrations,
+    # Hyprland configs, shell code, and portable defaults.
+    for dir in shell hypr themes agents hardware migrations defaults; do
+        [[ -d "$root/$dir" ]] && cp -a "$root/$dir" "$pkgdir/usr/share/ctxos/"
+    done
+}

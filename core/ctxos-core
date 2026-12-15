@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# ctxos-core entrypoint.
+#
+# In a repo checkout this file lives in core/ next to the ctxos_core package.
+# When installed it lives in /usr/bin with the package under
+# /usr/lib/ctxos/core. Both layouts are handled below.
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -d "$script_dir/ctxos_core" ]]; then
+    export PYTHONPATH="$script_dir${PYTHONPATH:+:$PYTHONPATH}"
+elif [[ -d /usr/lib/ctxos/core/ctxos_core ]]; then
+    export PYTHONPATH="/usr/lib/ctxos/core${PYTHONPATH:+:$PYTHONPATH}"
+else
+    printf 'ctxos-core: cannot locate the ctxos_core package.\n' >&2
+    exit 1
+fi
+
+exec python3 -m ctxos_core "$@"

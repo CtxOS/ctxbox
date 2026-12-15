@@ -7,9 +7,11 @@ Quickshell desktop. The Ubuntu/GNOME workstation bootstrap (`install.sh`,
 `install/`, `dotfiles/`, `dev/`) is retained as legacy tooling. `ARCH.md` is the
 architecture contract; the phased roadmap below is the implementation plan.
 
-Phase 0 (foundation) is in progress: the `bin/ctxos` router skeleton, the
-portable/local configuration contract, and the `ctxos-profile-core` package
-exist. CI, `ctxos-core`, and the remaining packages are not yet implemented.
+Phase 0 (foundation) is mostly complete: the `bin/ctxos` router, the
+`ctxos-core` Python engine (`hw probe`, `theme compile`, `migrate`,
+`provision-user`), the portable/local/generated contract, all five PKGBUILDs,
+first-login provisioning, and CI are implemented and tested. Remaining:
+clean-chroot package builds and archiso automation.
 
 ## Priorities
 
@@ -29,13 +31,20 @@ exist. CI, `ctxos-core`, and the remaining packages are not yet implemented.
   metadata parsing, aliases, `--help` generation, global flags.
 - [x] **`packages/ctxos-profile-core/PKGBUILD`** — minimal 4 GB-baseline
   dependency list (meta-package).
-- [ ] **CI pipeline** — `shellcheck`, `bash -n`, `bats` tests, clean-chroot
-  `PKGBUILD` builds, archiso automation.
-- [ ] **`ctxos-core` scaffold** — `hw probe`, `theme compile`, `migrate` stubs
-  with a TOML/JSON parsing helper.
-- [ ] **Remaining PKGBUILDs** — `ctxos`, `ctxos-settings`, `ctxos-keyring`,
-  `ctxos-nvim`.
-- [ ] **`/etc/skel/` seeding workflow** for first-login provisioning.
+- [x] **CI pipeline (partial)** — `shellcheck`, `bash -n`, `bats` router tests,
+  `ctxos-core` unittests, and legacy installer checks run on every commit.
+  Still needed: clean-chroot `PKGBUILD` builds and archiso automation.
+- [x] **`ctxos-core` scaffold** — `hw probe` (hardware.toml), `theme compile`
+  (theme.json + hypr-colors.conf + shell-layout.json, atomic writes),
+  `migrate` (numbered .sh migrations vs schema_version), `recompile`,
+  `provision-user`. Includes a tomllib fallback parser for Python < 3.11.
+- [x] **PKGBUILDs** — `ctxos`, `ctxos-settings`, `ctxos-keyring`,
+  `ctxos-nvim`, `ctxos-profile-core` under `packaging/` and
+  `packages/ctxos-profile-core/`.
+- [x] **First-login provisioning** — `ctxos-provision-user` (binary +
+  `ctxos-core provision-user`) seeds `portable/` from `defaults/`, probes
+  hardware into `local/`, compiles `generated/`, runs migrations, and records
+  `schema_version`; `ctxos-provision-user.service` runs it on first login.
 
 ### Phase 1 — Tier 1 core MVP (x86_64 daily driver)
 

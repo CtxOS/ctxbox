@@ -1,0 +1,40 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# System-level settings: /etc defaults, sysctl, systemd units, boot files.
+# Split from the `ctxos` desktop package so root-owned files can be updated
+# and audited independently (ARCH.md package responsibility matrix).
+
+pkgname=ctxos-settings
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS system settings: /etc defaults, sysctl, systemd units"
+arch=('any')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=()
+install=ctxos-settings.install
+_repo_root="$startdir/../.."
+
+package() {
+    local root="$_repo_root"
+
+    # Firewall defaults: enabled by default, SSH stays disabled (Phase 1
+    # installer contract). ufwm itself is pulled in by ctxos-profile-core.
+    install -d "$pkgdir/etc/default"
+    install -Dm644 "$root/packaging/ctxos-settings/ufw" \
+        "$pkgdir/etc/default/ufw"
+
+    # Desktop session and provisioning systemd units (installed when present).
+    local unit
+    for unit in ctxos-provision-user.service ctxos-hw-probe.service; do
+        if [[ -f "$root/packaging/ctxos-settings/$unit" ]]; then
+            install -Dm644 "$root/packaging/ctxos-settings/$unit" \
+                "$pkgdir/usr/lib/systemd/system/$unit"
+        fi
+    done
+    for unit in ctxos-shell.service; do
+        if [[ -f "$root/packaging/ctxos-settings/$unit" ]]; then
+            install -Dm644 "$root/packaging/ctxos-settings/$unit" \
+                "$pkgdir/usr/lib/systemd/user/$unit"
+        fi
+    done
+}

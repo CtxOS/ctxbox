@@ -1,0 +1,13 @@
+[Unit]
+Description=CtxOS first-login user provisioning
+Documentation=https://github.com/khulnasoft/ctxbox/blob/main/docs/architecture-contracts.md
+After=default.target
+ConditionUser=!root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ctxos-provision-user
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target

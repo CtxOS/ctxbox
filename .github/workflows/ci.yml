@@ -16,15 +16,18 @@ jobs:
 
       - name: bash -n syntax check
         run: |
-          bash -n bin/ctxos
+          bash -n bin/ctxos bin/ctxos-provision-user core/ctxos-core
           for f in bin/commands/* install/*.sh; do bash -n "$f"; done
 
       - name: shellcheck
         run: |
-          shellcheck bin/ctxos bin/commands/* install/*.sh
+          shellcheck bin/ctxos bin/ctxos-provision-user core/ctxos-core bin/commands/* install/*.sh
 
       - name: bats router tests
         run: bats tests/
+
+      - name: ctxos-core unit tests
+        run: PYTHONPATH=core python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Legacy installer static checks
         run: python3 install/test-install.py

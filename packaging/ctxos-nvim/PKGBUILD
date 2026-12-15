@@ -1,0 +1,19 @@
+# Maintainer: CtxOS contributors <https://github.com/khulnasoft/ctxbox>
+# Curated Neovim configuration integrated with the CtxOS theme engine.
+# Ships /usr/share/ctxos/nvim; users link it from ~/.config/nvim.
+
+pkgname=ctxos-nvim
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="CtxOS Neovim configuration (theme-aware)"
+arch=('any')
+url="https://github.com/khulnasoft/ctxbox"
+license=('MIT')
+depends=('neovim')
+optdepends=('lazyvim: full plugin distribution when installed')
+_repo_root="$startdir/../.."
+
+package() {
+    install -d "$pkgdir/usr/share/ctxos/nvim"
+    cp -a "$_repo_root/nvim/." "$pkgdir/usr/share/ctxos/nvim/"
+}

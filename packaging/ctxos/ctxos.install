@@ -1,0 +1,6 @@
+post_install() {
+    printf '%s\n' \
+        '==> ctxos installed.' \
+        '==> Run `ctxos-provision-user` on first login to seed' \
+        '    ~/.config/ctxos/ (or it runs automatically via systemd).'
+}
