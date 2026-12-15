@@ -1,0 +1,6 @@
+# ctxos shell UI modules (instantiated by shell.qml).
+Bar 0.1 Bar.qml
+Menu 0.1 Menu.qml
+AgentPanel 0.1 AgentPanel.qml
+ControlCenter 0.1 ControlCenter.qml
+LockScreen 0.1 LockScreen.qml

@@ -1,0 +1,2 @@
+# ctxos shell IPC handlers.
+ShellIpc 0.1 ShellIpc.qml

@@ -39,14 +39,25 @@ def _atomic_write(path: Path, content: str) -> None:
     os.replace(tmp, path)
 
 
+def _theme_colors_file(name: str) -> Path | None:
+    """User themes in portable/themes/ override system themes."""
+    for root in (paths.portable_dir() / "themes", paths.themes_dir()):
+        candidate = root / name / "colors.toml"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def list_themes() -> list[str]:
-    root = paths.themes_dir()
-    if not root.is_dir():
-        return []
-    return sorted(
-        entry.name for entry in root.iterdir()
-        if (entry / "colors.toml").is_file()
-    )
+    names = set()
+    for root in (paths.themes_dir(), paths.portable_dir() / "themes"):
+        if not root.is_dir():
+            continue
+        names.update(
+            entry.name for entry in root.iterdir()
+            if (entry / "colors.toml").is_file()
+        )
+    return sorted(names)
 
 
 def _hex_to_rgba(hex_color: str) -> str:
@@ -56,9 +67,9 @@ def _hex_to_rgba(hex_color: str) -> str:
 
 
 def _load_theme(name: str) -> dict:
-    theme_file = paths.themes_dir() / name / "colors.toml"
-    if not theme_file.is_file():
-        raise FileNotFoundError(f"theme not found: {name} ({theme_file})")
+    theme_file = _theme_colors_file(name)
+    if theme_file is None:
+        raise FileNotFoundError(f"theme not found: {name}")
     with theme_file.open("rb") as handle:
         data = toml_load(handle)
     palette = data.get("palette", {})

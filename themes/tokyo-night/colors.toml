@@ -1,0 +1,17 @@
+[meta]
+name = "Tokyo Night"
+variant = "dark"
+supports_video = true
+
+[palette]
+bg = "#1a1b26"
+surface = "#24283b"
+fg = "#c0caf5"
+accent = "#7aa2f7"
+urgent = "#f7768e"
+border_active = "#7aa2f7"
+border_inactive = "#414868"
+
+[wallpaper]
+static = "wallpapers/tokyo.png"
+video = "wallpapers/tokyo.mp4"

@@ -4,21 +4,83 @@
 # CTXOS-ALIASES: t
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
 usage() {
     cat <<'EOF'
 Usage: ctxos theme <action> [args]
 
-Actions (planned, Phase 1):
-  list                 List available themes
-  set <name>           Apply a theme (compiles generated/ artifacts)
-  create <name>        Scaffold a new user theme
+Actions:
+  list                 List available themes (system + portable/themes/)
   current              Show the active theme
+  set <name>           Apply a theme: update portable/theme.toml, recompile
+                       generated/ artifacts, notify the shell
+  compile [name]       Recompile generated/ without changing selection
+  create <name>        Scaffold a new user theme in portable/themes/<name>/
 EOF
+}
+
+_portable_dir() {
+    printf '%s\n' "${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}/portable"
+}
+
+_action_set() {
+    local name="${1:?usage: ctxos theme set <name>}"
+    ctxos_core theme compile "$name" >/dev/null
+    local portable
+    portable="$(_portable_dir)"
+    mkdir -p "$portable"
+    printf 'theme = "%s"\n' "$name" > "$portable/theme.toml.tmp"
+    mv "$portable/theme.toml.tmp" "$portable/theme.toml"
+    ctxos_notify_shell theme reload
+    printf 'theme set to %s\n' "$name"
+}
+
+_action_create() {
+    local name="${1:?usage: ctxos theme create <name>}"
+    [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || {
+        printf 'invalid theme name: %s (use lowercase letters, digits, dashes)\n' "$name" >&2
+        exit 2
+    }
+    local dir
+    dir="$(_portable_dir)/themes/$name"
+    if [[ -e "$dir" ]]; then
+        printf 'theme already exists: %s\n' "$dir" >&2
+        exit 1
+    fi
+    mkdir -p "$dir"
+    cat > "$dir/colors.toml" <<EOF
+[meta]
+name = "$name"
+variant = "dark"
+supports_video = false
+
+[palette]
+bg = "#1e1e2e"
+surface = "#313244"
+fg = "#cdd6f4"
+accent = "#89b4fa"
+urgent = "#f38ba8"
+border_active = "#89b4fa"
+border_inactive = "#45475a"
+
+[wallpaper]
+static = ""
+video = ""
+EOF
+    printf 'created %s — edit colors.toml, then: ctxos theme set %s\n' "$dir" "$name"
 }
 
 case "${1:--h}" in
     -h|--help|help) usage ;;
+    list)    shift; ctxos_core theme list ;;
+    current) shift; ctxos_core theme current ;;
+    set)     shift; _action_set "$@" ;;
+    compile) shift; ctxos_core theme compile "${1:-}" ;;
+    create)  shift; _action_create "$@" ;;
     *)
-        printf 'ctxos-theme: `%s` is not implemented yet (roadmap Phase 1).\n' "${1:-}" >&2
-        exit 1 ;;
+        printf 'ctxos-theme: unknown action: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
 esac

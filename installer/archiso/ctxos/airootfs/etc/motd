@@ -1,0 +1,9 @@
+  CtxOS Installer
+  =================
+
+  Boot to a live shell and run:
+
+      ctxos-install --disk /dev/nvme0n1 --user alice --tpm
+
+  See `ctxos-install --help` for all options. LUKS2 passphrase is requested
+  interactively; UFW is enabled and sshd stays disabled by default.

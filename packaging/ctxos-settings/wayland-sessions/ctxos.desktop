@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=CtxOS
+Comment=Hyprland desktop with Quickshell shell
+Exec=uwsm start hyprland
+TryExec=uwsm
+Type=Application
+DesktopNames=CtxOS

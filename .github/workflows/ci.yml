@@ -17,11 +17,15 @@ jobs:
       - name: bash -n syntax check
         run: |
           bash -n bin/ctxos bin/ctxos-provision-user core/ctxos-core
-          for f in bin/commands/* install/*.sh; do bash -n "$f"; done
+          for f in bin/commands/* bin/lib/*.sh install/*.sh installer/bin/*.sh installer/build-iso.sh; do
+            bash -n "$f"
+          done
 
       - name: shellcheck
         run: |
-          shellcheck bin/ctxos bin/ctxos-provision-user core/ctxos-core bin/commands/* install/*.sh
+          shellcheck bin/ctxos bin/ctxos-provision-user core/ctxos-core \
+            bin/commands/* bin/lib/*.sh install/*.sh \
+            installer/bin/*.sh installer/build-iso.sh
 
       - name: bats router tests
         run: bats tests/

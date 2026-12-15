@@ -1,0 +1,17 @@
+[meta]
+name = "Gruvbox Dark"
+variant = "dark"
+supports_video = true
+
+[palette]
+bg = "#282828"
+surface = "#3c3836"
+fg = "#ebdbb2"
+accent = "#fe8019"
+urgent = "#fb4934"
+border_active = "#fe8019"
+border_inactive = "#504945"
+
+[wallpaper]
+static = "wallpapers/gruvbox.png"
+video = "wallpapers/gruvbox.mp4"

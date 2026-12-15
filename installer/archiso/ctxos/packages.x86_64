@@ -1,0 +1,33 @@
+# CtxOS live ISO package list (x86_64).
+# These packages exist inside the booted live environment only; the installed
+# system gets its package set from pacstrap + ctxos PKGBUILDs.
+
+# Base tools required by ctxos-install.sh
+arch-install-scripts
+parted
+gptfdisk
+dosfstools
+cryptsetup
+btrfs-progs
+mkinitcpio
+kernel-install
+systemd
+sudo
+efibootmgr
+os-prober
+
+# Network (installer may run on wifi)
+networkmanager
+iwd
+wpa_supplicant
+dhclient
+openssh
+
+# Security enrollment helpers
+sbctl
+tpm2-tools
+
+# Convenience for the live session
+git
+curl
+nano

@@ -48,17 +48,30 @@ clean-chroot package builds and archiso automation.
 
 ### Phase 1 — Tier 1 core MVP (x86_64 daily driver)
 
-- [ ] Installer: base Arch → hardware detection → LUKS2 FDE → UFW default-on →
-  SSH off; Btrfs `@`/`@home`/`@snapshots`; TPM 2.0/Secure Boot with passphrase
-  fallback.
-- [ ] Hyprland layer: core keybinds, tiling rules, monitor config, idle/lock,
-  clipboard history, screenshot/record.
-- [ ] Quickshell `shell.qml`: top bar, unified menu (`Super+Space`),
-  notification center, network/Bluetooth overlays, `Super+Shift+Enter`
-  terminal fallback.
-- [ ] Theme engine v1: `colors.toml` schema, compiler, 3–4 curated themes.
-- [ ] `ctxos update` snapshot→sync→migrate→verify state machine;
-  `ctxos snapshot list/restore`; `ctxos-provision-user`.
+- [x] **Installer scaffold** — `installer/bin/ctxos-install.sh` (GPT → LUKS2 →
+  btrfs `@`/`@home`/`@snapshots`, pacstrap, fstab/crypttab, systemd-boot +
+  kernel-install, mkinitcpio `encrypt`, UFW on, sshd off, zram, snapper,
+  `--tpm`/`--secure-boot` flags, `--dry-run`) + archiso profile in
+  `installer/archiso/ctxos/` + `installer/build-iso.sh`.
+  **Needs real-ISO validation on Arch/VM before release.**
+- [x] **Hyprland layer** — `hypr/hyprland.conf` + `00-env` (generated
+  `hypr-env.conf` from hw probe), `10-core.conf`, `20-keybinds.conf`
+  (Super+Space/Enter/1-9/K, Super+Shift+Enter terminal fallback,
+  Super+Ctrl+X agents panel), `90-overrides.conf` precedence sourcing.
+- [x] **Quickshell `shell.qml` skeleton** — ShellRoot + services
+  (ThemeService FileView/JsonAdapter reactive reload, HardwareService,
+  HyprService, AgentService, PluginHost w/ Safe Mode flag) + modules
+  (Bar, Menu, AgentPanel, ControlCenter, LockScreen) + typed IPC
+  (`menu`, `panel`, `session`, `theme`, `osd` targets) + `ctxos-shell.service`.
+  Needs on-device QML validation.
+- [x] **Theme engine v1** — `colors.toml` schema + compiler (theme.json,
+  hypr-colors.conf, shell-layout.json, atomic writes), `ctxos theme
+  list/set/current/create`, user themes in `portable/themes/`, and 4 curated
+  themes (default, tokyo-night, catppuccin, gruvbox).
+- [x] **Update & recovery** — `ctxos update` (preflight → pre-snapshot →
+  pacman -Syu → migrate → recompile → boot verify → post-snapshot → reboot
+  prompt), `ctxos snapshot list/create/restore/delete`, self-elevation,
+  `ctxos-provision-user` (done in Phase 0).
 
 ### Phase 2 — Cross-device & modularity
 

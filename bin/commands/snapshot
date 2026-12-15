@@ -1,23 +1,109 @@
 #!/usr/bin/env bash
 # CTXOS-CMD: snapshot
-# CTXOS-DESC: List and restore Btrfs snapshots taken by ctxos update
+# CTXOS-DESC: List, create, restore, and delete Btrfs snapshots
 # CTXOS-ALIASES: snaps
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+# Snapshots of the root subvolume (@) live in the @snapshots subvolume,
+# mounted at /.snapshots by ctxos-settings (Phase 1 installer contract).
+SNAP_ROOT="${CTXOS_SNAP_ROOT:-/.snapshots}"
+
 usage() {
     cat <<'EOF'
-Usage: ctxos snapshot <list|restore> [id]
+Usage: ctxos snapshot <action> [args]
 
-  list      Show ctxos-pre-* / ctxos-post-* snapshots
-  restore   Roll back to a snapshot id (requires root)
+Actions:
+  list                 List ctxos snapshots (newest first)
+  create [label]       Snapshot the root subvolume now (default: manual)
+  restore <id>         Set a snapshot as the default boot subvolume
+                       (takes effect on next reboot)
+  delete <id>          Delete a snapshot (cannot delete the boot default)
 
-Planned for roadmap Phase 1.
+Root subvolume snapshots only; @home data is never rolled back unless a
+snapshot of @home is added explicitly in a later phase.
 EOF
+}
+
+_require_btrfs() {
+    [[ -d "$SNAP_ROOT" ]] || {
+        printf 'ctxos-snapshot: %s is not mounted.\n' "$SNAP_ROOT" >&2
+        printf 'Expected the @snapshots subvolume mounted at %s.\n' "$SNAP_ROOT" >&2
+        exit 1
+    }
+    command -v btrfs >/dev/null 2>&1 || {
+        printf 'ctxos-snapshot: btrfs-progs not installed.\n' >&2
+        exit 1
+    }
+}
+
+_snapshot_id() {
+    # Print the subvolume id of a snapshot directory.
+    btrfs subvolume show "$1" 2>/dev/null | awk '/Subvolume ID/{print $NF}'
+}
+
+_action_list() {
+    _require_btrfs
+    shopt -s nullglob
+    local dirs=("$SNAP_ROOT"/ctxos-*)
+    ((${#dirs[@]})) || { printf 'no ctxos snapshots\n'; return 0; }
+    local d
+    for d in "${dirs[@]}"; do
+        printf '%s\t%s\n' "$(basename "$d")" \
+            "$(date -r "$d" '+%Y-%m-%d %H:%M' 2>/dev/null || stat -c %y "$d" | cut -d. -f1)"
+    done | sort -r
+}
+
+_action_create() {
+    _require_btrfs
+    local label="${1:-manual}"
+    [[ "$label" =~ ^[a-zA-Z0-9._-]+$ ]] || {
+        printf 'invalid snapshot label: %s\n' "$label" >&2; exit 2; }
+    local target="$SNAP_ROOT/ctxos-${label}-$(date +%Y%m%d-%H%M%S)"
+    btrfs subvolume snapshot / "$target"
+    printf 'created %s\n' "$target"
+}
+
+_action_restore() {
+    _require_btrfs
+    local id="${1:?usage: ctxos snapshot restore <id>}"
+    local dir="$SNAP_ROOT/$id"
+    [[ -d "$dir" ]] || { printf 'snapshot not found: %s\n' "$id" >&2; exit 1; }
+    local subvol_id
+    subvol_id="$(_snapshot_id "$dir")"
+    [[ -n "$subvol_id" ]] || { printf 'cannot resolve subvolume id for %s\n' "$dir" >&2; exit 1; }
+    sudo btrfs subvolume set-default "$subvol_id" /
+    printf 'default boot subvolume set to %s (%s)\n' "$id" "$subvol_id"
+    printf 'Reboot to enter the snapshot. Roll back by restoring another\n'
+    printf 'snapshot or clearing the default: sudo btrfs subvolume set-default 0 /\n'
+}
+
+_action_delete() {
+    _require_btrfs
+    local id="${1:?usage: ctxos snapshot delete <id>}"
+    local dir="$SNAP_ROOT/$id"
+    [[ -d "$dir" ]] || { printf 'snapshot not found: %s\n' "$id" >&2; exit 1; }
+    local current dir_id
+    current="$(sudo btrfs subvolume get-default / 2>/dev/null | awk '{print $NF}')"
+    dir_id="$(_snapshot_id "$dir")"
+    if [[ -n "$current" && "$dir_id" == "$current" ]]; then
+        printf 'refusing to delete the current boot default: %s\n' "$id" >&2
+        exit 1
+    fi
+    sudo btrfs subvolume delete "$dir"
+    printf 'deleted %s\n' "$id"
 }
 
 case "${1:--h}" in
     -h|--help|help) usage ;;
+    list)    shift; _action_list ;;
+    create)  shift; _action_create "$@" ;;
+    restore) shift; _action_restore "$@" ;;
+    delete)  shift; _action_delete "$@" ;;
     *)
-        printf 'ctxos-snapshot: not implemented yet (roadmap Phase 1).\n' >&2
-        exit 1 ;;
+        printf 'ctxos-snapshot: unknown action: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
 esac

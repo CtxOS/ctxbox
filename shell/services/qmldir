@@ -1,0 +1,6 @@
+# QML module descriptor for ctxos shell services (singletons).
+singleton ThemeService 0.1 ThemeService.qml
+singleton HardwareService 0.1 HardwareService.qml
+singleton HyprService 0.1 HyprService.qml
+singleton AgentService 0.1 AgentService.qml
+singleton PluginHost 0.1 PluginHost.qml

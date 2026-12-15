@@ -3,22 +3,165 @@
 # CTXOS-DESC: Transactional system update (snapshot -> sync -> migrate -> verify)
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+SNAP_ROOT="${CTXOS_SNAP_ROOT:-/.snapshots}"
+PACMAN_LOG="${CTXOS_PACMAN_LOG:-/var/log/pacman.log}"
+
+# Packages whose update warrants a reboot prompt (kernel, graphics stack,
+# session/compositor).
+REBOOT_PACKAGES_RE='^(linux|linux-[a-z0-9]+|nvidia-[a-z]+|mesa|hyprland|quickshell|systemd|amd-ucode|intel-ucode)'
+
 usage() {
     cat <<'EOF'
-Usage: ctxos update [--check]
+Usage: ctxos update [--check] [--no-snapshot]
 
-Runs the update state machine: pre-flight checks, Btrfs pre-snapshot,
-pacman -Syu, numbered migrations, theme/hw recompile, boot verification,
-post-snapshot. Planned for roadmap Phase 1.
+State machine (ARCH.md section 7):
+  1. Pre-flight   root, btrfs snapshot root, disk space, keyring
+  2. Pre-snapshot ctxos-pre-<ts>
+  3. Package sync pacman -Syu (+ AUR helper once Phase 4 lands)
+  4. Migrations   ctxos-core migrate
+  5. Recompile    ctxos-core recompile (theme + hw probe)
+  6. Boot verify  kernel, initramfs, bootloader entries
+  7. Post-snapshot ctxos-post-<ts>; reboot prompt if needed
+
+On failure after step 2, roll back with: ctxos snapshot restore <pre-id>
 EOF
 }
 
-case "${1:-}" in
-    -h|--help|help) usage ;;
-    "")
-        printf 'ctxos-update: not implemented yet (roadmap Phase 1).\n' >&2
-        exit 1 ;;
-    *)
-        printf 'ctxos-update: unknown argument: %s\n' "$1" >&2
-        exit 2 ;;
-esac
+_log() { printf 'ctxos-update: %s\n' "$*"; }
+_fail() { printf 'ctxos-update: FAILED: %s\n' "$*" >&2; exit 1; }
+
+_preflight() {
+    [[ $EUID -eq 0 ]] || _fail "must run as root (use sudo ctxos update)"
+    command -v pacman >/dev/null || _fail "pacman not found (CtxOS is Arch-based)"
+    command -v btrfs >/dev/null || _fail "btrfs-progs not installed"
+    [[ -d "$SNAP_ROOT" ]] || _fail "$SNAP_ROOT not mounted (see ctxos snapshot)"
+
+    local avail_kb
+    avail_kb="$(df -k --output=avail / | tail -1 | tr -d ' ')"
+    (( avail_kb > 5 * 1024 * 1024 )) || _fail "less than 5 GB free on /"
+
+    # Refresh Arch keyring before trusting new packages.
+    pacman-key --refresh-keys >/dev/null 2>&1 || \
+        _log "warning: pacman-key refresh failed; continuing"
+}
+
+_create_snapshot() {
+    local label="$1" ts target
+    ts="$(date +%Y%m%d-%H%M%S)"
+    target="$SNAP_ROOT/ctxos-${label}-${ts}"
+    btrfs subvolume snapshot / "$target" >/dev/null
+    printf '%s\n' "$target"
+}
+
+_verify_boot() {
+    local failures=0
+    # Kernel + initramfs present.
+    compgen -G "/boot/vmlinuz-*" >/dev/null || { _log "warning: no /boot/vmlinuz-* found"; failures=1; }
+    compgen -G "/boot/initramfs*" >/dev/null || compgen -G "/boot/*-linux.img" >/dev/null \
+        || { _log "warning: no initramfs found in /boot"; failures=1; }
+    # Bootloader entries (whichever is installed).
+    if [[ -d /boot/loader/entries || -d /efi/loader/entries ]]; then
+        : # systemd-boot/UKI
+    elif [[ -f /boot/grub/grub.cfg || -d /boot/grub2 ]]; then
+        : # grub
+    else
+        _log "warning: no bootloader config detected"
+        failures=1
+    fi
+    (( failures == 0 )) || _fail "boot verification failed; restore with: ctxos snapshot restore <pre-id>"
+    _log "boot files verified"
+}
+
+_needs_reboot() {
+    # Packages logged as upgraded since the update started.
+    local since
+    since="$(cat /run/ctxos-update-logmark 2>/dev/null || true)"
+    [[ -n "$since" ]] || return 1
+    tail -n "+$((since + 1))" "$PACMAN_LOG" 2>/dev/null \
+        | grep -E "upgraded .* \[" | grep -E "$REBOOT_PACKAGES_RE" >/dev/null
+}
+
+_core_as_user() {
+    # Run a ctxos-core subcommand as SUDO_USER so generated/ lands in their
+    # $HOME, in both installed and dev-checkout layouts.
+    if command -v ctxos-core >/dev/null 2>&1; then
+        sudo -u "$SUDO_USER" -H ctxos-core "$@"
+        return $?
+    fi
+    local core_dir
+    core_dir="$(ctxos_core_dir)" || return 127
+    sudo -u "$SUDO_USER" -H env PYTHONPATH="$core_dir" \
+        python3 -m ctxos_core "$@"
+}
+
+main() {
+    local check_only=0 no_snapshot=0
+    while (($#)); do
+        case "$1" in
+            --check) check_only=1 ;;
+            --no-snapshot) no_snapshot=1 ;;
+            -h|--help) usage; exit 0 ;;
+            *) printf 'unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+
+    # Self-elevate for the mutating path; --check works unprivileged.
+    if (( ! check_only )) && [[ $EUID -ne 0 ]]; then
+        exec sudo --preserve-env=CTXOS_CMD_PATH,CTXOS_CONFIG_DIR,CTXOS_STATE_DIR,CTXOS_SHARE_DIR,CTXOS_DEFAULTS_DIR \
+            "$0" "$@"
+    fi
+
+    _preflight
+
+    if (( check_only )); then
+        pacman -Qu
+        exit 0
+    fi
+
+    # Mark the pacman.log position so _needs_reboot only sees this transaction.
+    if [[ -f "$PACMAN_LOG" ]]; then
+        wc -l < "$PACMAN_LOG" > /run/ctxos-update-logmark 2>/dev/null || true
+    fi
+
+    local pre_id="" post_id=""
+    if (( ! no_snapshot )); then
+        pre_id="$(_create_snapshot pre)"
+        _log "pre-update snapshot: $pre_id"
+    fi
+
+    # Step 3: package sync. --noconfirm is intentional for an OS updater;
+    # pacman still honors IgnorePkg and local pacman.conf policy.
+    pacman -Syu --noconfirm || {
+        _log "pacman -Syu failed"
+        (( no_snapshot )) || _log "rollback: ctxos snapshot restore $(basename "$pre_id")"
+        exit 1
+    }
+
+    # Step 4-5: migrations + recompile (run as the invoking user where
+    # possible so generated/ lands in the right $HOME).
+    if [[ -n "${SUDO_USER:-}" ]]; then
+        _core_as_user migrate || _fail "migrations failed"
+        _core_as_user recompile || _fail "recompile failed"
+    else
+        ctxos_core migrate || _fail "migrations failed"
+        ctxos_core recompile || _fail "recompile failed"
+    fi
+
+    _verify_boot
+
+    if (( ! no_snapshot )); then
+        post_id="$(_create_snapshot post)"
+        _log "post-update snapshot: $post_id"
+    fi
+
+    _log "update complete"
+    if _needs_reboot; then
+        printf 'ctxos-update: kernel/graphics/session packages changed — reboot recommended.\n' >&2
+    fi
+}
+
+main "$@"

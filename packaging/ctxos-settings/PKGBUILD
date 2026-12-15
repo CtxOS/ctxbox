@@ -23,15 +23,24 @@ package() {
     install -Dm644 "$root/packaging/ctxos-settings/ufw" \
         "$pkgdir/etc/default/ufw"
 
+    # Wayland session entry so the compositor shows in the display manager.
+    install -d "$pkgdir/usr/share/wayland-sessions"
+    install -Dm644 "$root/packaging/ctxos-settings/wayland-sessions/ctxos.desktop" \
+        "$pkgdir/usr/share/wayland-sessions/ctxos.desktop"
+
+    # zram-generator default for <=8 GB devices (ARCH.md adaptation matrix).
+    install -Dm644 "$root/packaging/ctxos-settings/zram-generator.conf" \
+        "$pkgdir/etc/systemd/zram-generator.conf"
+
     # Desktop session and provisioning systemd units (installed when present).
     local unit
-    for unit in ctxos-provision-user.service ctxos-hw-probe.service; do
+    for unit in ctxos-hw-probe.service; do
         if [[ -f "$root/packaging/ctxos-settings/$unit" ]]; then
             install -Dm644 "$root/packaging/ctxos-settings/$unit" \
                 "$pkgdir/usr/lib/systemd/system/$unit"
         fi
     done
-    for unit in ctxos-shell.service; do
+    for unit in ctxos-provision-user.service ctxos-shell.service; do
         if [[ -f "$root/packaging/ctxos-settings/$unit" ]]; then
             install -Dm644 "$root/packaging/ctxos-settings/$unit" \
                 "$pkgdir/usr/lib/systemd/user/$unit"
