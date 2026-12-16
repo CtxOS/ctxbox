@@ -1,0 +1,14 @@
+# CtxOS agent adapter: OpenAI Codex CLI
+
+[agent]
+id = "codex"
+display_name = "Codex"
+cli = "codex"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "npm i -g @openai/codex  (or your preferred installer)"
+
+env_key = "OPENAI_API_KEY"
+instructions_target = "~/.codex/AGENTS.md"
+launch_args = []

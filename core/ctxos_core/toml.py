@@ -35,7 +35,8 @@ _VALUE_RE = re.compile(
     r"^\s*'([^']*)'\s*$|"
     r"^\s*(-?\d+)\s*$|"
     r"^\s*(-?\d+\.\d+)\s*$|"
-    r"^\s*(true|false)\s*$"
+    r"^\s*(true|false)\s*$|"
+    r"^\s*\[(.*)\]\s*$"
 )
 
 
@@ -52,7 +53,15 @@ def _parse_value(raw: str):
     match = _VALUE_RE.match(raw)
     if not match:
         raise ValueError(f"unsupported TOML value: {raw!r}")
-    basic, literal, integer, floating, boolean = match.groups()
+    basic, literal, integer, floating, boolean, array = match.groups()
+    if array is not None:
+        items = []
+        for item in array.split(","):
+            item = item.strip()
+            if not item:
+                continue
+            items.append(_parse_value(item))
+        return items
     if basic is not None:
         return _unescape_basic(basic)
     if literal is not None:

@@ -100,12 +100,23 @@ clean-chroot package builds and archiso automation.
 
 ### Phase 3 — AI agents & dev ecosystem
 
-- [ ] `/usr/share/ctxos/agents/*.toml` adapter specs; `ctxos install ai cli`;
-  `ctxos agent`.
-- [ ] Shared `portable/AGENTS.md` projection; `ctxos-keyring` secret storage.
-- [ ] AI Agents panel (`Super+Ctrl+X`) with status/quota and crash diagnostics.
-- [ ] Local models (Ollama/llama.cpp) + remote offload over Tailscale/SSH.
-- [ ] `ctxos-profile-dev` tooling; theme expansion (`ctxos theme create`).
+- [x] **Agent adapter layer** — 9 specs in `agents/*.toml` (claude-code,
+  codex, opencode, copilot, gemini, cursor, hermes, pi + ollama provider);
+  `ctxos_core.agents` interprets them; `ctxos agent list/use/run/launch/
+  doctor/auth/sync-instructions/diagnose/refresh`; `ctxos install ai cli`.
+- [x] **Shared instructions & keyring** — `portable/AGENTS.md` projected via
+  symlinks to each adapter's `instructions_target` (installed agents only at
+  provision); tokens in Secret Service via `secret-tool`, injected as env at
+  launch — never plaintext.
+- [x] **AI Agents panel** — AgentService reads `generated/agents.json`,
+  AgentPanel shows install/version/keyring status + default marker; click
+  launches via `ctxos agent launch`; `ctxos agent diagnose` collects a
+  journal bundle.
+- [x] **Local AI & remote offload** — `[provider]` adapters + `ctxos ai
+  local` (service status, RAM/quant sizing check); `ctxos ai remote
+  set/show/clear` → `local/ai-remote.conf` (never synced).
+- [x] **Dev profile** — `ctxos-profile-dev`/`ai`/`gaming` PKGBUILDs (Phase 2).
+  Theme expansion (`ctxos theme create`) done in Phase 1.
 
 ### Phase 4 — Tier 2/3 hardware, gaming & release channels
 

@@ -1,0 +1,14 @@
+# CtxOS agent adapter: Cursor CLI (cursor-agent)
+
+[agent]
+id = "cursor"
+display_name = "Cursor"
+cli = "cursor-agent"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "curl https://cursor.com/install -fsS | bash  (or AUR cursor-agent)"
+
+env_key = ""
+instructions_target = "~/.cursor/AGENTS.md"
+launch_args = []

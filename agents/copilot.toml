@@ -1,0 +1,14 @@
+# CtxOS agent adapter: GitHub Copilot CLI
+
+[agent]
+id = "copilot"
+display_name = "GitHub Copilot"
+cli = "copilot"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "npm i -g @github/copilot  (auth via `gh auth login` or GITHUB_TOKEN)"
+
+env_key = "GITHUB_TOKEN"
+instructions_target = "~/.copilot/AGENTS.md"
+launch_args = []

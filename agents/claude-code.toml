@@ -1,0 +1,23 @@
+# CtxOS agent adapter: Claude Code (Anthropic)
+# Schema: docs/architecture-contracts.md — agent adapters are declarative;
+# ctxos-core agents.py interprets them. Never put secrets in this file.
+
+[agent]
+id = "claude-code"
+display_name = "Claude Code"
+cli = "claude"
+version_args = ["--version"]
+
+# Install hint shown by `ctxos install ai cli` / `ctxos agent doctor`.
+# AUR package; npm fallback: npm i -g @anthropic-ai/claude-code
+pkg = "claude-code"
+install_hint = "yay -S claude-code  (or: npm i -g @anthropic-ai/claude-code)"
+
+# Secret Service lookup -> env var at launch. Empty = no token required.
+env_key = "ANTHROPIC_API_KEY"
+
+# Where the shared portable/AGENTS.md is projected for this agent.
+instructions_target = "~/.claude/CLAUDE.md"
+
+# Optional: launch wrapper args appended after the CLI name.
+launch_args = []

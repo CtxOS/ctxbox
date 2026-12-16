@@ -1,0 +1,16 @@
+# CtxOS agent adapter: OpenCode
+
+[agent]
+id = "opencode"
+display_name = "OpenCode"
+cli = "opencode"
+version_args = ["--version"]
+
+pkg = "opencode"
+install_hint = "yay -S opencode  (or: npm i -g opencode-ai)"
+
+# OpenCode manages its own provider auth; env_key stays empty unless you
+# want CtxOS to inject a token from the keyring.
+env_key = ""
+instructions_target = "~/.config/opencode/AGENTS.md"
+launch_args = []

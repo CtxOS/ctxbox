@@ -1,0 +1,11 @@
+# CtxOS local inference provider (not a coding-agent CLI).
+# Used by `ctxos ai local` for VRAM/RAM sizing checks and model pulls.
+
+[provider]
+id = "ollama"
+display_name = "Ollama"
+service = "ollama"
+endpoint_default = "http://127.0.0.1:11434"
+# Rough per-quantization VRAM/RAM guidance in GiB for the sizing check.
+min_vram_q4_gb = 4
+min_vram_q8_gb = 8

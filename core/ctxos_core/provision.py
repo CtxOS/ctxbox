@@ -12,7 +12,7 @@ import shutil
 import socket
 from pathlib import Path
 
-from . import hw_probe, migrate, monitors, paths, theme
+from . import agents, hw_probe, migrate, monitors, paths, theme
 
 SCHEMA_VERSION = 1
 
@@ -69,6 +69,15 @@ def provision_user(force: bool = False) -> dict:
     except (FileNotFoundError, ValueError):
         theme.compile_theme("default")
     migrate.run_migrations()
+    try:
+        agents.refresh_generated()
+        # Project AGENTS.md only into agents whose CLI is actually installed —
+        # don't create ~/.claude etc. on machines that never use them.
+        for adapter in agents.list_adapters():
+            if shutil.which(adapter["cli"]):
+                agents.sync_instructions(adapter["id"])
+    except (OSError, ValueError, FileNotFoundError):
+        pass  # agent adapters are optional; provisioning must not fail on them
     try:
         migrated = int(paths.schema_version_file().read_text().strip())
     except (OSError, ValueError):

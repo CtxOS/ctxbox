@@ -3,16 +3,23 @@
 # CTXOS-DESC: Install CtxOS profiles and optional components
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
 usage() {
     cat <<'EOF'
 Usage: ctxos install <what> [args]
 
-  profile <name>   Install a profile meta-package via pacman:
-                     core | dev | ai | gaming
-                   (gaming is x86_64-only; Steam/Proton do not run on ARM)
+  profile <name>        Install a profile meta-package via pacman:
+                          core | dev | ai | gaming
+                        (gaming is x86_64-only; Steam/Proton do not run on ARM)
 
-  ai cli           Install AI coding agent CLIs (Phase 3 — not yet available)
-  gaming           Shortcut for `install profile gaming` (x86_64 only)
+  ai cli [name|--all]   Install AI coding agent CLIs declared by adapters.
+                        With no name, lists what is installable and how.
+                        Packages in official repos install via pacman;
+                        others print their upstream install hint.
+
+  gaming                Shortcut for `install profile gaming` (x86_64 only)
 EOF
 }
 
@@ -35,6 +42,70 @@ _install_profile() {
     sudo pacman -S --needed "ctxos-profile-$name"
 }
 
+_ai_cli_list() {
+    ctxos_core agent list --json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    agents = json.load(sys.stdin)
+except Exception:
+    sys.exit("ctxos-install: cannot read agent adapters")
+for a in agents:
+    pkg = a["pkg"] or "-"
+    state = "installed" if a["installed"] else "missing"
+    print("%-14s %-10s pkg=%s  %s" % (a["id"], state, pkg, a["install_hint"]))
+' || true
+}
+
+_ai_cli_install_one() {
+    local name="$1"
+    local pkg
+    pkg="$(ctxos_core agent list --json | python3 -c '
+import json, sys
+name = sys.argv[1]
+for a in json.load(sys.stdin):
+    if a["id"] == name:
+        print(a["pkg"] or "")
+        break
+' "$name")"
+    if [[ -z "$pkg" ]]; then
+        printf 'ctxos-install: %s has no pacman package — install manually:\n' "$name" >&2
+        ctxos_core agent list --json | python3 -c '
+import json, sys
+for a in json.load(sys.stdin):
+    if a["id"] == sys.argv[1]:
+        print(a["install_hint"]); break
+' "$name" >&2
+        exit 1
+    fi
+    command -v pacman >/dev/null || {
+        printf 'ctxos-install: pacman not found.\n' >&2; exit 1; }
+    sudo pacman -S --needed "$pkg"
+}
+
+_ai_cli() {
+    local target="${1:-}"
+    if [[ -z "$target" || "$target" == "list" ]]; then
+        printf 'AI agent CLIs (adapter-declared):\n'
+        _ai_cli_list
+        printf '\nInstall one: ctxos install ai cli <name>   All: ctxos install ai cli --all\n'
+        return 0
+    fi
+    if [[ "$target" == "--all" ]]; then
+        local failed=0 name
+        while read -r name; do
+            [[ -n "$name" ]] || continue
+            if _ai_cli_install_one "$name"; then :; else failed=1; fi
+        done < <(ctxos_core agent list --json | python3 -c '
+import json, sys
+for a in json.load(sys.stdin):
+    if a["pkg"]:
+        print(a["id"])
+')
+        return "$failed"
+    fi
+    _ai_cli_install_one "$target"
+}
+
 case "${1:--h}" in
     -h|--help|help) usage ;;
     profile) shift; _install_profile "$@" ;;
@@ -42,9 +113,7 @@ case "${1:--h}" in
     ai)
         shift
         case "${1:-}" in
-            cli)
-                printf 'ctxos-install: AI CLI installers land in Phase 3.\n' >&2
-                exit 1 ;;
+            cli) shift; _ai_cli "${1:-}" ;;
             *) usage >&2; exit 2 ;;
         esac ;;
     *)

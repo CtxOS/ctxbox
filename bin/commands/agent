@@ -3,21 +3,31 @@
 # CTXOS-DESC: Manage declarative AI coding agent adapters
 set -euo pipefail
 
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
 usage() {
     cat <<'EOF'
-Usage: ctxos agent <list|use|doctor> [name]
+Usage: ctxos agent <action> [args]
 
-  list    Show installed/available agent adapters
-  use     Set the default agent
-  doctor  Check CLI versions and keyring health
+  list [--json]           Adapters with install/version/keyring status
+  use <id>                Set the default agent (synced via portable/)
+  run [id]                Launch an agent in this terminal
+  launch [id]             Launch detached in a terminal (shell panel uses this)
+  doctor                  Check CLIs, versions, and keyring entries
+  auth <id> [token]       Store/clear the agent token in Secret Service
+  auth <id> --clear       Remove the stored token
+  sync-instructions [id]  Project portable/AGENTS.md into agent config paths
+  diagnose <id>           Collect a crash-diagnosis bundle
+  refresh                 Rewrite generated/agents.json for the shell panel
 
-Planned for roadmap Phase 3.
+Adapter specs: /usr/share/ctxos/agents/*.toml (shipped by the ctxos package).
+Install CLIs with `ctxos install ai cli`.
 EOF
 }
 
 case "${1:--h}" in
     -h|--help|help) usage ;;
     *)
-        printf 'ctxos-agent: not implemented yet (roadmap Phase 3).\n' >&2
-        exit 1 ;;
+        ctxos_core agent "$@" ;;
 esac

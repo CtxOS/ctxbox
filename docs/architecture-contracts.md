@@ -39,11 +39,13 @@ Rules:
 │   ├── hardware.toml                 # Detected GPU, RAM tier, battery, arch
 │   ├── monitors.conf                 # Screen resolution, scale, refresh rate
 │   ├── power.conf                    # minimal / balanced / performance overrides
+│   ├── ai-remote.conf                # Remote inference endpoint (never synced)
 │   └── device.toml                   # Hostname, TPM/SSH binding status
 └── generated/                        # Ephemeral compiled artifacts (never edited)
     ├── theme.json                    # Read reactively by Quickshell FileView
     ├── hypr-colors.conf              # Sourced by Hyprland
-    └── shell-layout.json             # Compact vs full layout flags
+    ├── shell-layout.json             # Compact vs full layout flags
+    └── agents.json                   # Agent adapter status for the shell panel
 ```
 
 ### Ownership rules
@@ -114,3 +116,21 @@ three tiers, but must:
 - Do not hand-edit or commit `generated/` output.
 - Do not store API tokens, SSH keys, or passphrases anywhere under
   `~/.config/ctxos/`.
+
+## Agent adapter contract
+
+Declarative specs at `/usr/share/ctxos/agents/*.toml` (package `ctxos`):
+
+- `[agent]` sections describe coding-agent CLIs: `id`, `cli`, `version_args`,
+  `pkg`/`install_hint`, `env_key`, `instructions_target`, `launch_args`.
+- `[provider]` sections describe non-CLI inference providers (e.g. Ollama)
+  with service/endpoint/memory guidance.
+- Adapters carry no secrets. Tokens are stored via Secret Service
+  (`secret-tool`, attributes `service=ctxos agent <ENV_KEY>`) through
+  `ctxos agent auth <id>` and injected as env vars only at launch.
+- `portable/AGENTS.md` is the single source of truth for shared
+  instructions; `ctxos agent sync-instructions` symlinks it to each
+  adapter's `instructions_target`. Provisioning only links agents whose CLI
+  is installed.
+- `generated/agents.json` is the shell-facing status projection, rewritten
+  by `ctxos-core agent refresh` / `recompile` / provisioning.

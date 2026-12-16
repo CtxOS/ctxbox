@@ -1,0 +1,14 @@
+# CtxOS agent adapter: Gemini CLI (Google)
+
+[agent]
+id = "gemini"
+display_name = "Gemini"
+cli = "gemini"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "npm i -g @google/gemini-cli"
+
+env_key = "GEMINI_API_KEY"
+instructions_target = "~/.gemini/GEMINI.md"
+launch_args = []

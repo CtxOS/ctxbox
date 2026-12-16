@@ -1,3 +1,9 @@
-# AI agent preferences — synced across devices.
-# Adapter specs live in /usr/share/ctxos/agents/*.toml.
+# AI agent preferences — synced across devices via portable/.
+# Adapter specs live in /usr/share/ctxos/agents/*.toml (pkg: ctxos).
+# `ctxos agent use <id>` sets default_agent; `ctxos agent list` shows state.
+
 default_agent = ""
+
+# Per-agent overrides (optional):
+# [agents.claude-code]
+# enabled = true

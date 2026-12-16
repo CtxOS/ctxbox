@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# CTXOS-CMD: ai
+# CTXOS-DESC: Local model providers and remote inference offload
+set -euo pipefail
+
+# shellcheck source=../lib/ctxos-env.sh
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: ctxos ai <action> [args]
+
+  local                 Local inference provider status + RAM/VRAM sizing
+                        (Ollama etc., declared in agents/*.toml)
+  remote [set <url>]    Show or set the remote inference endpoint.
+                        Stored in local/ai-remote.conf (never synced).
+                        Low-spec devices can point agent CLIs at a GPU
+                        desktop over Tailscale/SSH instead of local models.
+  remote clear          Remove the remote endpoint
+EOF
+}
+
+case "${1:--h}" in
+    -h|--help|help) usage ;;
+    local)  shift; ctxos_core ai local "$@" ;;
+    remote) shift; ctxos_core ai remote "${@:-show}" ;;
+    *)
+        printf 'ctxos-ai: unknown action: %s\n' "$1" >&2
+        usage >&2
+        exit 2 ;;
+esac

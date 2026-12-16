@@ -1,0 +1,15 @@
+# CtxOS agent adapter: Hermes (local-model agent front-end)
+# Runs against a local Ollama/llama.cpp endpoint or a remote offload target.
+
+[agent]
+id = "hermes"
+display_name = "Hermes"
+cli = "hermes"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "Install Hermes from its upstream project, then point it at the CtxOS local/remote model endpoint."
+
+env_key = ""
+instructions_target = "~/.config/hermes/AGENTS.md"
+launch_args = []

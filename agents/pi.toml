@@ -1,0 +1,14 @@
+# CtxOS agent adapter: Pi coding agent
+
+[agent]
+id = "pi"
+display_name = "Pi"
+cli = "pi"
+version_args = ["--version"]
+
+pkg = ""
+install_hint = "Install Pi from its upstream project (npm/binary per release notes)."
+
+env_key = ""
+instructions_target = "~/.pi/AGENTS.md"
+launch_args = []

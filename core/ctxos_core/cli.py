@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
+import os
+import shutil
+import subprocess
 import sys
 
-from . import hw_probe, migrate, monitors, paths, provision, theme
+from . import agents, hw_probe, migrate, monitors, paths, provision, theme
 
 
 def _cmd_hw_probe(args) -> int:
@@ -64,7 +68,177 @@ def _cmd_migrate(args) -> int:
 def _cmd_recompile(args) -> int:
     hw_probe.write_hardware_file()
     theme.compile_theme()
+    try:
+        agents.refresh_generated()
+    except (OSError, ValueError):
+        pass
     print(paths.generated_dir())
+    return 0
+
+
+def _cmd_agent(args) -> int:
+    action = args.agent_action
+    if action == "list":
+        if args.json:
+            print(json.dumps(agents.list_status(), indent=2))
+        else:
+            for status in agents.list_status():
+                mark = "*" if status["default"] else " "
+                state = "installed" if status["installed"] else "missing"
+                key = ""
+                if status["env_key"]:
+                    key = " [keyring: set]" if status["key_set"] else " [keyring: unset]"
+                print(f"{mark} {status['id']:<14} {status['display_name']:<14} "
+                      f"{state}{key}  {status['version']}")
+        return 0
+    if action == "use":
+        agents.set_default(args.name)
+        agents.refresh_generated()
+        print(f"default agent: {args.name}")
+        return 0
+    if action == "run":
+        argv, env = agents.launch_command(args.name)
+        os.execvpe(argv[0], argv, env)
+        return 127  # unreachable
+    if action == "launch":
+        # Detached launch for the shell panel: run inside a terminal.
+        argv, env = agents.launch_command(args.name)
+        term = _detect_terminal()
+        subprocess.run([*term, "-e", *argv], env=env, check=False)
+        return 0
+    if action == "doctor":
+        ok = True
+        for status in agents.list_status():
+            problems = []
+            if not status["installed"]:
+                problems.append(f"cli '{status['cli']}' not found — {status['install_hint']}")
+            if status["env_key"] and not status["key_set"]:
+                problems.append(f"{status['env_key']} not in keyring "
+                                f"(ctxos agent auth {status['id']})")
+            if problems:
+                ok = False
+                for problem in problems:
+                    print(f"{status['id']}: {problem}")
+        print("agent doctor: " + ("ok" if ok else "issues found"))
+        return 0 if ok else 1
+    if action == "auth":
+        adapter = agents.get_adapter(args.name)
+        if adapter is None:
+            print(f"unknown agent: {args.name}", file=sys.stderr)
+            return 2
+        env_key = adapter.get("env_key") or ""
+        if not env_key:
+            print(f"{args.name} declares no env_key — nothing to store")
+            return 0
+        if args.clear:
+            agents.secret_delete(env_key)
+            print(f"cleared {env_key} from keyring")
+            return 0
+        token = args.token
+        if token is None:
+            token = getpass.getpass(f"{env_key} for {args.name}: ")
+        if not token:
+            print("empty token — aborted", file=sys.stderr)
+            return 1
+        if agents.secret_store(env_key, token):
+            print(f"stored {env_key} in Secret Service (service=ctxos)")
+        else:
+            print("secret-tool unavailable — install a Secret Service "
+                  "provider (e.g. gnome-keyring) or export the var manually",
+                  file=sys.stderr)
+            return 1
+        return 0
+    if action == "sync-instructions":
+        try:
+            written = agents.sync_instructions(args.name)
+        except FileNotFoundError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        for path in written:
+            print(f"linked {path}")
+        if not written:
+            print("no instruction targets updated")
+        return 0
+    if action == "diagnose":
+        try:
+            bundle = agents.diagnose(args.name)
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(bundle)
+        return 0
+    if action == "refresh":
+        print(agents.refresh_generated())
+        return 0
+    return 2
+
+
+def _detect_terminal() -> list[str]:
+    for candidate in ("foot", "alacritty", "kitty", "ghostty"):
+        if shutil.which(candidate):
+            return [candidate]
+    return ["uwsm", "app", "--"] if shutil.which("uwsm") else ["sh", "-c"]
+
+
+def _cmd_ai(args) -> int:
+    if args.ai_action == "local":
+        return _ai_local(args)
+    if args.ai_action == "remote":
+        return _ai_remote(args)
+    return 2
+
+
+def _ai_local(args) -> int:
+    """Local model provider status + sizing check."""
+    providers = agents.list_providers()
+    for provider in providers:
+        pid = provider["id"]
+        service = provider.get("service", "")
+        print(f"provider: {provider.get('display_name', pid)} ({pid})")
+        if service:
+            try:
+                active = subprocess.run(
+                    ["systemctl", "is-active", "--quiet", service],
+                ).returncode == 0
+            except OSError:
+                active = False
+            print(f"  service {service}: {'active' if active else 'inactive'}")
+        ram_gb = hw_probe.probe().get("ram_mb", 0) // 1024
+        print(f"  RAM: {ram_gb} GiB")
+        for quant in ("q4", "q8"):
+            need = provider.get(f"min_vram_{quant}_gb")
+            if need:
+                verdict = "fits" if ram_gb >= int(need) else "tight — use smaller quant or remote offload"
+                print(f"  {quant} models need ~{need} GiB: {verdict}")
+    if args.json:
+        print(json.dumps({"providers": providers}, indent=2))
+    return 0
+
+
+def _ai_remote(args) -> int:
+    """Remote inference endpoint config -> local/ai-remote.conf."""
+    conf = paths.local_dir() / "ai-remote.conf"
+    if args.ai_remote_action == "set":
+        url = args.url
+        if not url.startswith(("http://", "https://", "tailscale://")):
+            print("endpoint must be a URL (http(s):// or tailscale://)",
+                  file=sys.stderr)
+            return 2
+        conf.write_text(
+            "# Remote inference endpoint — machine-local, never synced.\n"
+            f'endpoint = "{url}"\n'
+        )
+        print(f"remote endpoint set -> {conf}")
+        return 0
+    if args.ai_remote_action == "clear":
+        conf.unlink(missing_ok=True)
+        print("remote endpoint cleared")
+        return 0
+    # show
+    try:
+        print(conf.read_text().strip() or "(no remote endpoint configured)")
+    except OSError:
+        print("(no remote endpoint configured)")
     return 0
 
 
@@ -123,6 +297,58 @@ def build_parser() -> argparse.ArgumentParser:
                       help="regenerate local/ hardware files")
     prov.add_argument("--json", action="store_true")
     prov.set_defaults(func=_cmd_provision_user)
+
+    ag = sub.add_parser("agent", help="AI coding agent adapters").add_subparsers(
+        dest="agent_action", required=True)
+    ag_list = ag.add_parser("list", help="list adapters and install status")
+    ag_list.add_argument("--json", action="store_true")
+    ag_list.set_defaults(func=_cmd_agent)
+    ag_use = ag.add_parser("use", help="set the default agent")
+    ag_use.add_argument("name")
+    ag_use.set_defaults(func=_cmd_agent)
+    ag_run = ag.add_parser("run", help="launch an agent in this terminal")
+    ag_run.add_argument("name", nargs="?", default=None)
+    ag_run.set_defaults(func=_cmd_agent)
+    ag_launch = ag.add_parser(
+        "launch", help="launch an agent detached (used by the shell panel)")
+    ag_launch.add_argument("name", nargs="?", default=None)
+    ag_launch.set_defaults(func=_cmd_agent)
+    ag.add_parser("doctor", help="check CLIs, versions, keyring").set_defaults(
+        func=_cmd_agent)
+    ag_auth = ag.add_parser(
+        "auth", help="store/clear an agent token in Secret Service")
+    ag_auth.add_argument("name")
+    ag_auth.add_argument("token", nargs="?", default=None)
+    ag_auth.add_argument("--clear", action="store_true")
+    ag_auth.set_defaults(func=_cmd_agent)
+    ag_sync = ag.add_parser(
+        "sync-instructions",
+        help="project portable/AGENTS.md into each agent's config path")
+    ag_sync.add_argument("name", nargs="?", default=None)
+    ag_sync.set_defaults(func=_cmd_agent)
+    ag_diag = ag.add_parser(
+        "diagnose", help="collect a crash-diagnosis bundle for an agent")
+    ag_diag.add_argument("name")
+    ag_diag.set_defaults(func=_cmd_agent)
+    ag.add_parser("refresh", help="rewrite generated/agents.json").set_defaults(
+        func=_cmd_agent)
+
+    ai = sub.add_parser("ai", help="local/remote inference helpers").add_subparsers(
+        dest="ai_action", required=True)
+    ai_local = ai.add_parser(
+        "local", help="local model provider status + memory sizing")
+    ai_local.add_argument("--json", action="store_true")
+    ai_local.set_defaults(func=_cmd_ai)
+    ai_remote = ai.add_parser(
+        "remote", help="remote inference endpoint (local/ai-remote.conf)")
+    ai_remote_sub = ai_remote.add_subparsers(dest="ai_remote_action")
+    ai_remote_show = ai_remote_sub.add_parser("show")
+    ai_remote_set = ai_remote_sub.add_parser("set")
+    ai_remote_set.add_argument("url")
+    ai_remote_clear = ai_remote_sub.add_parser("clear")
+    for p in (ai_remote_show, ai_remote_set, ai_remote_clear):
+        p.set_defaults(func=_cmd_ai)
+    ai_remote.set_defaults(func=_cmd_ai, ai_remote_action="show")
 
     return parser
 

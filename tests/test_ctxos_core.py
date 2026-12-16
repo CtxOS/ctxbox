@@ -12,7 +12,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "core"))
 
-from ctxos_core import hw_probe, migrate, monitors, paths, provision, theme
+from ctxos_core import agents, hw_probe, migrate, monitors, paths, provision, theme
 
 
 class CtxOSCoreTest(unittest.TestCase):
@@ -22,6 +22,7 @@ class CtxOSCoreTest(unittest.TestCase):
         # Private share dir so tests never write into the repo's themes/.
         self.share = self.root / "share"
         shutil.copytree(REPO_ROOT / "themes", self.share / "themes")
+        shutil.copytree(REPO_ROOT / "agents", self.share / "agents")
         (self.share / "migrations").mkdir()
         self._env = {}
         for key, value in {
@@ -29,6 +30,7 @@ class CtxOSCoreTest(unittest.TestCase):
             "CTXOS_STATE_DIR": self.root / "state",
             "CTXOS_SHARE_DIR": self.share,
             "CTXOS_DEFAULTS_DIR": REPO_ROOT / "defaults",
+            "HOME": self.root / "home",
         }.items():
             self._env[key] = os.environ.get(key)
             os.environ[key] = str(value)
@@ -125,6 +127,48 @@ class CtxOSCoreTest(unittest.TestCase):
         written = monitors.write_monitors_file(force=True)
         self.assertEqual(written, target)
         self.assertNotEqual(target.read_text(), "# user-edited\n")
+
+    def test_agent_adapters_load(self):
+        adapters = agents.list_adapters()
+        self.assertGreaterEqual(len(adapters), 8)
+        ids = {a["id"] for a in adapters}
+        self.assertIn("claude-code", ids)
+        self.assertIn("codex", ids)
+        self.assertIn("opencode", ids)
+
+    def test_agent_default_roundtrip(self):
+        paths.ensure_user_dirs()
+        (paths.portable_dir() / "AGENTS.md").write_text("# shared\n")
+        agents.set_default("codex")
+        self.assertEqual(agents.default_agent(), "codex")
+        prefs = (paths.portable_dir() / "agents.toml").read_text()
+        self.assertIn('default_agent = "codex"', prefs)
+        with self.assertRaises(KeyError):
+            agents.set_default("no-such-agent")
+
+    def test_agent_sync_instructions_symlinks(self):
+        paths.ensure_user_dirs()
+        source = paths.portable_dir() / "AGENTS.md"
+        source.write_text("# shared instructions\n")
+        written = agents.sync_instructions("codex")
+        self.assertEqual(len(written), 1)
+        target = written[0]
+        self.assertTrue(target.is_symlink())
+        self.assertEqual(target.resolve(), source.resolve())
+
+    def test_agent_refresh_writes_generated_json(self):
+        target = agents.refresh_generated()
+        data = json.loads(target.read_text())
+        self.assertIn("agents", data)
+        self.assertIn("default_agent", data)
+
+    def test_ai_remote_conf_roundtrip(self):
+        paths.ensure_user_dirs()
+        conf = paths.local_dir() / "ai-remote.conf"
+        conf.write_text('endpoint = "http://gpu-box:11434"\n')
+        self.assertIn("gpu-box", conf.read_text())
+        conf.unlink()
+        self.assertFalse(conf.exists())
 
 
 if __name__ == "__main__":
