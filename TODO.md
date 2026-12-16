@@ -120,11 +120,24 @@ clean-chroot package builds and archiso automation.
 
 ### Phase 4 — Tier 2/3 hardware, gaming & release channels
 
-- [ ] `hardware/nvidia` module; touch/controller presets.
-- [ ] `ctxos-profile-gaming` (x86_64-gated) + streaming clients.
-- [ ] Tier 3 ARM64 pipelines (Asahi, Snapdragon, NVIDIA ARM).
-- [ ] 4-channel mirror (Dev→Edge→RC→Stable, ~1-month holdback) with CVE
-  fast-track; compatibility matrix & docs portal.
+- [x] **Tier 2 NVIDIA & handhelds** — `hardware/nvidia/env.conf` module
+  extras (PRIME offload, Vulkan layer) merged into `generated/hypr-env.conf`;
+  `device_class` detection (handheld/laptop/desktop via DMI+battery) drives
+  `hardware/handheld|laptop/` env + Hyprland input fragments compiled into
+  `generated/hypr-input.conf`.
+- [x] **Gaming profile** — `ctxos-profile-gaming` PKGBUILD (Phase 2) +
+  `ctxos install profile gaming` x86_64 gate; handheld env presets for
+  Steam Input/SDL.
+- [x] **Tier 3 ARM64 scaffold** — `hardware/arm64/{asahi,snapdragon,
+  nvidia-arm}/` platform notes; `ctxos-install.sh --arm64` opt-in gate;
+  `installer/archiso/ctxos-aarch64/` profile + `build-iso.sh --arch`.
+  Core+Dev profile defaults enforced by profile design (no gaming pkg).
+- [x] **Release pipeline scaffold** — `release/channels.conf`
+  (dev→edge→rc→stable, 30-day stable holdback), `cve-fasttrack.list`,
+  `release/promote.sh` (holdback validation, CVE bypass, repo-add),
+  `release/repo/pacman.conf.ctxos` client template. Mirror hosting itself
+  is infrastructure — not yet deployed. Compatibility matrix & docs
+  portal remain open.
 
 ### Legacy workstation bootstrap (maintenance only)
 

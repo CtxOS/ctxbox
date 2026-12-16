@@ -1,0 +1,8 @@
+# CtxOS pacman repository — client config template.
+# Install as /etc/pacman.d/ctxos and include it from pacman.conf:
+#   [ctxos]
+#   SigLevel = Required DatabaseOptional
+#   Server = https://mirror.example.com/ctxos/$repo/os/$arch
+#
+# Channels map to $repo: dev | edge | rc | stable (release/channels.conf).
+# Pick ONE channel per machine; stable is the default for end users.

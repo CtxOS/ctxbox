@@ -1,0 +1,31 @@
+# CtxOS live ISO package list (aarch64, Tier 3 experimental).
+# Asahi Linux devices may need platform packages (kernel-asahi-*, asahi-fwextract)
+# installed manually after first boot — see hardware/arm64/*/README.md.
+
+# Base tools required by ctxos-install.sh
+arch-install-scripts
+parted
+gptfdisk
+dosfstools
+cryptsetup
+btrfs-progs
+mkinitcpio
+kernel-install
+systemd
+sudo
+efibootmgr
+
+# Network
+networkmanager
+iwd
+wpa_supplicant
+dhclient
+openssh
+
+# Security helpers (sbctl is x86-focused; enroll Secure Boot manually)
+tpm2-tools
+
+# Convenience for the live session
+git
+curl
+nano

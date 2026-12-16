@@ -22,6 +22,7 @@
 #   --tpm               Enroll LUKS2 with TPM2 after install (passphrase kept)
 #   --secure-boot       Prepare sbctl Secure Boot enrollment (manual MOK step)
 #   --packages DIR      Directory of built .pkg.tar.zst ctxos packages
+#   --arm64             Allow installation on aarch64 (experimental Tier 3)
 #   --dry-run           Print the plan without touching disks
 set -Eeuo pipefail
 
@@ -29,7 +30,7 @@ set -Eeuo pipefail
 # Argument parsing
 # --------------------------------------------------------------------------
 DISK="" USER_NAME="" HOSTNAME="ctxos" ESP_SIZE="512M"
-ENABLE_TPM=0 ENABLE_SB=0 DRY_RUN=0 PACKAGES_DIR="/packages"
+ENABLE_TPM=0 ENABLE_SB=0 DRY_RUN=0 PACKAGES_DIR="/packages" ALLOW_ARM64=0
 
 usage() {
     cat <<'EOF'
@@ -45,6 +46,7 @@ Options:
   --tpm               Enroll LUKS2 with TPM2 after install (passphrase kept)
   --secure-boot       Prepare sbctl Secure Boot enrollment (manual MOK step)
   --packages DIR      Directory of built .pkg.tar.zst ctxos packages
+  --arm64             Allow installation on aarch64 (experimental Tier 3)
   --dry-run           Print the plan without touching disks
 EOF
     exit "${1:-0}"
@@ -59,6 +61,7 @@ while (($#)); do
         --tpm)         ENABLE_TPM=1; shift ;;
         --secure-boot) ENABLE_SB=1; shift ;;
         --packages)    PACKAGES_DIR="${2:?}"; shift 2 ;;
+        --arm64)       ALLOW_ARM64=1; shift ;;
         --dry-run)     DRY_RUN=1; shift ;;
         -h|--help)     usage 0 ;;
         *) printf 'unknown argument: %s\n' "$1" >&2; usage 2 ;;
@@ -69,6 +72,23 @@ done
 [[ "$DISK" =~ ^/dev/ ]] || { printf 'invalid disk: %s\n' "$DISK" >&2; exit 2; }
 [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || { printf 'invalid username\n' >&2; exit 2; }
 [[ "$HOSTNAME" =~ ^[a-zA-Z0-9-]+$ ]] || { printf 'invalid hostname\n' >&2; exit 2; }
+
+# Architecture gate: x86_64 is the supported tier; aarch64 is experimental
+# Tier 3 and requires the explicit --arm64 opt-in.
+ARCH="$(uname -m)"
+case "$ARCH" in
+    x86_64|amd64) ;;
+    aarch64|arm64)
+        (( ALLOW_ARM64 )) || {
+            printf 'ctxos-install: aarch64 is experimental Tier 3 — pass --arm64 to proceed.\n' >&2
+            exit 2
+        }
+        printf 'warning: experimental aarch64 install (Asahi/Snapdragon/NVIDIA-ARM quirks apply)\n' >&2
+        ;;
+    *)
+        printf 'ctxos-install: unsupported architecture: %s\n' "$ARCH" >&2
+        exit 2 ;;
+esac
 
 log() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
