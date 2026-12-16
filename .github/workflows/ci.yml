@@ -23,7 +23,10 @@ jobs:
 
       - name: shellcheck
         run: |
-          shellcheck bin/ctxos bin/ctxos-provision-user core/ctxos-core \
+          # --severity=warning: info-level notes (literal backticks in
+          # printf strings, dynamically-computed `source` paths) are
+          # intentional and suppressed.
+          shellcheck --severity=warning bin/ctxos bin/ctxos-provision-user core/ctxos-core \
             bin/commands/* bin/lib/*.sh install/*.sh \
             installer/bin/*.sh installer/build-iso.sh release/*.sh
 

@@ -8,8 +8,6 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib" && pwd)/ctxos-env.sh"
 
 CONFIG_DIR="${CTXOS_CONFIG_DIR:-$HOME/.config/ctxos}"
 GENERATED="$CONFIG_DIR/generated"
-LOCAL_DIR="$CONFIG_DIR/local"
-PORTABLE="$CONFIG_DIR/portable"
 
 usage() {
     cat <<'EOF'

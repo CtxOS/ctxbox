@@ -61,7 +61,8 @@ _action_create() {
     local label="${1:-manual}"
     [[ "$label" =~ ^[a-zA-Z0-9._-]+$ ]] || {
         printf 'invalid snapshot label: %s\n' "$label" >&2; exit 2; }
-    local target="$SNAP_ROOT/ctxos-${label}-$(date +%Y%m%d-%H%M%S)"
+    local target
+    target="$SNAP_ROOT/ctxos-${label}-$(date +%Y%m%d-%H%M%S)"
     btrfs subvolume snapshot / "$target"
     printf 'created %s\n' "$target"
 }

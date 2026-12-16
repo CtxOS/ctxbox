@@ -56,6 +56,7 @@ packages=("$PACKAGES_DIR"/*.pkg.tar.zst)
 
 # --- channel lookup ---------------------------------------------------------
 holdback="" subdir=""
+# shellcheck disable=SC2034  # desc is documentation-only in channels.conf
 while IFS='|' read -r name days sub desc; do
     [[ "$name" == "$CHANNEL" && -n "$name" && "$name" != \#* ]] && {
         holdback="$days"; subdir="$sub"; break; }

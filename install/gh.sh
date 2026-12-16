@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o githubcli-archive-keyring.gpg &&
 gpg --dry-run --import --import-options import-show githubcli-archive-keyring.gpg &&
 sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null <<EOF

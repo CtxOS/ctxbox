@@ -3,6 +3,7 @@
 # Standalone helper; not invoked by install.sh.
 set -Eeuo pipefail
 
+# shellcheck disable=SC2154  # status is assigned inside the trap itself
 trap 'status=$?; printf "typora installation failed at line %s\n" "$LINENO" >&2; exit "$status"' ERR
 
 THEME_REPO="https://github.com/xeondesk/ia_typora"

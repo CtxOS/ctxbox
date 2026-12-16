@@ -63,7 +63,7 @@ _action_status() {
         printf 'portable/: not a sync repo\n'
         return 0
     fi
-    local remote branch upstream
+    local remote branch
     remote="$(_remote)"
     printf 'portable/: git repo\n'
     printf 'remote: %s\n' "${remote:-<none — run ctxos sync init <url>>}"

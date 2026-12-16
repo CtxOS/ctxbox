@@ -246,7 +246,7 @@ arch-chroot "$MNT" bash -c "
     echo 'KEYMAP=us' > /etc/vconsole.conf
 
     # Primary user in wheel (sudo) — password set interactively below.
-    useradd -m -G wheel,audio,video,storage,network "$USER_NAME"
+    useradd -m -G \"wheel,audio,video,storage,network\" \"$USER_NAME\"
     passwd '$USER_NAME'
     echo '%wheel ALL=(ALL) ALL' > /etc/sudoers.d/90-wheel
     chmod 440 /etc/sudoers.d/90-wheel
